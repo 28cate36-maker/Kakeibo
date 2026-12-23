@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>複式簿記 家計簿アプリ v2（試作）</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #161b22;
+      --muted: #57606a;
+      --line: #d8dee4;
+      --accent: #0969da;
+      --accent-soft: #eef5ff;
+      --ok: #1a7f37;
+      --ok-soft: #dafbe1;
+      --warn: #9a6700;
+      --warn-soft: #fff8c5;
+      --bad: #cf222e;
+      --bad-soft: #ffebe9;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 16px; margin: 0; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.bad { background: var(--bad-soft); color: var(--bad); }
+    .badge.info { background: var(--accent-soft); color: var(--accent); }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select, button, textarea {
+      font: inherit;
+      color: inherit;
+    }
+    input, select {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-height: 38px;
+    }
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.danger { background: var(--bad-soft); color: var(--bad); border-color: #f5c2c7; }
+    button.ghost { background: transparent; }
+    main { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 15px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi {
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      transition: transform .08s ease, border-color .12s ease;
+    }
+    .kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 20px; font-weight: 800; margin: 4px 0; }
+    .kpi .sub { font-size: 11px; color: var(--muted); }
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .split-grid.stacked { grid-template-columns: 1fr; }
+    @media (max-width: 680px) {
+      .split-grid.auto-stack { grid-template-columns: 1fr; }
+    }
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--line);
+      gap: 8px;
+    }
+    .row-item:last-child { border-bottom: none; }
+    .journal-lines {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .journal-lines { grid-template-columns: 1fr; }
+    }
+    .line-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fafbfc;
+    }
+    .entry-line {
+      display: grid;
+      grid-template-columns: 1fr 1fr 110px auto;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    @media (max-width: 600px) {
+      .entry-line { grid-template-columns: 1fr 1fr; }
+      .entry-line .amt-btn { grid-column: 1 / 2; }
+      .entry-line .rm-btn { grid-column: 2 / 3; justify-self: end; }
+    }
+    .amt-btn {
+      width: 100%;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      background: #fff;
+    }
+    .entry-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .entry-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .entry-detail {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      display: none;
+    }
+    .entry-card.open .entry-detail { display: block; }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: #fff;
+      border-top: 1px solid var(--line);
+    }
+    .bottom-nav button {
+      border: none;
+      border-radius: 0;
+      padding: 8px 4px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      color: var(--muted);
+    }
+    .bottom-nav button.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    /* Calculator Sheet */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 18px 18px 0 0;
+      padding: 16px;
+    }
+    .calc-display {
+      background: #f4f6f9;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: right;
+      margin-bottom: 10px;
+    }
+    .calc-expr { font-size: 12px; color: var(--muted); min-height: 16px; }
+    .calc-val { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .calc-keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    canvas { max-width: 100%; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <h1>複式簿記 家計簿 v2</h1>
+      <div class="badges" id="statusBadges"></div>
+    </div>
+    <div class="toolbar">
+      <label class="muted">対象月:
+        <input type="month" id="targetMonth" />
+      </label>
+      <button onclick="exportJSON()">JSON保存</button>
+      <button onclick="document.getElementById('jsonInput').click()">JSON復元</button>
+      <input type="file" id="jsonInput" accept="application/json" hidden onchange="importJSON(event)" />
+      <button class="ghost" onclick="resetDemo()">初期データに戻す</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. ダッシュボード -->
+    <section id="view-dashboard" class="view active">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="card" style="margin-top:12px;">
+        <div class="flex-between">
+          <h2>クレジットカード支払予定（締日・支払日ベース）</h2>
+          <button class="ghost" onclick="switchView('settings')">カード設定へ</button>
+        </div>
+        <div id="cardSummary"></div>
+      </div>
+      <div class="card">
+        <div class="flex-between">
+          <h2>コスト内訳（円グラフ）</h2>
+          <span class="muted">タップで帳票詳細へ</span>
+        </div>
+        <div class="flex-between" style="align-items:flex-start;">
+          <canvas id="costChart" width="280" height="280" onclick="switchView('reports')"></canvas>
+          <div id="costLegend" style="flex:1; min-width:220px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 仕訳入力 -->
+    <section id="view-entry" class="view">
+      <div class="card">
+        <h2>複合仕訳入力</h2>
+        <div class="toolbar" style="margin-bottom:10px;">
+          <input type="date" id="entryDate" />
+          <input type="text" id="entryMemo" placeholder="摘要（例：スーパー、給与、引き落とし）" style="flex:1; min-width:180px;" />
+        </div>
+        <div class="journal-lines">
+          <div class="line-box">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong>借方（Debit）</strong>
+              <button onclick="addLine('debit')">＋ 行追加</button>
+            </div>
+            <div id="debitLines"></div>
+            <div class="muted" style="text-align:right;">借方合計: <strong id="debitTotal">¥0</strong></div>
+          </div>
+          <div class="line-box">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <strong>貸方（Credit）</strong>
+              <button onclick="addLine('credit')">＋ 行追加</button>
+            </div>
+            <div id="creditLines"></div>
+            <div class="muted" style="text-align:right;">貸方合計: <strong id="creditTotal">¥0</strong></div>
+          </div>
+        </div>
+        <div class="flex-between" style="margin-top:12px;">
+          <span id="balanceMsg" class="muted"></span>
+          <button class="primary" onclick="saveEntry()">仕訳を登録</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 帳票（BS / PL / CF） -->
+    <section id="view-reports" class="view">
+      <div class="card">
+        <div class="flex-between">
+          <h2>BS（選択月末ストック）・PL（月次）・CF（現金預金ネット）</h2>
+          <button onclick="toggleSplitMode()">左右分割 / 縦積み切替</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>BS（貸借対照表・ストック）</h3>
+        <div class="split-grid auto-stack" id="bsSplit"></div>
+      </div>
+      <div class="card">
+        <h3>PL（損益計算書・月次）</h3>
+        <div class="split-grid auto-stack" id="plSplit"></div>
+      </div>
+      <div class="card">
+        <h3>CF（現金・預金純増減・区分なし）</h3>
+        <div id="cfBox"></div>
+      </div>
+    </section>
+
+    <!-- 4. 仕訳一覧 -->
+    <section id="view-ledger" class="view">
+      <div class="card">
+        <h2>仕訳検索・一覧</h2>
+        <div class="toolbar">
+          <input type="text" id="searchText" placeholder="摘要・科目名で検索" oninput="renderLedger()" style="flex:1; min-width:160px;" />
+          <input type="number" id="searchAmount" placeholder="金額一致" oninput="renderLedger()" style="width:130px;" />
+          <label class="muted"><input type="checkbox" id="filterMonthOnly" checked onchange="renderLedger()" /> 対象月のみ</label>
+        </div>
+      </div>
+      <div id="ledgerList"></div>
+    </section>
+
+    <!-- 5. 科目・カード設定 -->
+    <section id="view-settings" class="view">
+      <div class="card">
+        <h2>勘定科目マスタ追加（全体 → 大区分 → 中区分）</h2>
+        <div class="toolbar">
+          <select id="newMajorType" onchange="syncMajorSelect()">
+            <option value="asset">資産</option>
+            <option value="liability">負債</option>
+            <option value="equity">純資産</option>
+            <option value="revenue">収益</option>
+            <option value="expense">費用</option>
+          </select>
+          <input type="text" id="newMajorName" placeholder="大区分名（例：預金、電子マネー、食費）" />
+          <label class="muted"><input type="checkbox" id="newMajorCash" /> 現金・預金(CF対象)</label>
+          <button onclick="addMajor()">大区分追加</button>
+        </div>
+        <div class="toolbar" style="margin-top:8px;">
+          <select id="targetMajorSelect"></select>
+          <input type="text" id="newAccountName" placeholder="中区分名（例：〇〇銀行、〇〇ペイ、外食）" />
+          <button class="primary" onclick="addAccount()">中区分追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>カード／負債の締日・支払日設定</h2>
+        <div class="toolbar">
+          <select id="cardAccountSelect"></select>
+          <label class="muted">締日 <input type="number" id="cardClosing" min="1" max="31" value="31" style="width:72px;" /></label>
+          <label class="muted">支払月+<input type="number" id="cardOffset" min="0" max="3" value="1" style="width:64px;" /></label>
+          <label class="muted">支払日 <input type="number" id="cardPayDay" min="1" max="31" value="27" style="width:72px;" /></label>
+          <button class="primary" onclick="saveCardConfig()">保存</button>
+        </div>
+        <div id="cardConfigList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>科目一覧（アーカイブ対応）</h2>
+        <div id="accountTree"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 電卓ボトムシート -->
+  <div class="sheet-backdrop" id="calcSheet" onclick="if(event.target===this)closeCalc()">
+    <div class="sheet">
+      <div class="calc-display">
+        <div class="calc-expr" id="calcExpr"></div>
+        <div class="calc-val" id="calcVal">0</div>
+      </div>
+      <div class="calc-keys" id="calcKeys"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="active" data-view="dashboard" onclick="switchView('dashboard')">ダッシュ</button>
+    <button data-view="entry" onclick="switchView('entry')">仕訳入力</button>
+    <button data-view="reports" onclick="switchView('reports')">BS/PL/CF</button>
+    <button data-view="ledger" onclick="switchView('ledger')">仕訳一覧</button>
+    <button data-view="settings" onclick="switchView('settings')">科目/カード</button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'kakeibo_v2_state';
+    let stackedReports = false;
+    let draftDebit = [];
+    let draftCredit = [];
+    let calcTarget = null;
+    let calcExprStr = '';
+
+    const defaultState = () => ({
+      version: 2,
+      majors: [
+        { id: 'm-cash', type: 'asset', name: '預金', isCash: true, archived: false },
+        { id: 'm-emoney', type: 'asset', name: '電子マネー', isCash: false, archived: false },
+        { id: 'm-invest', type: 'asset', name: '投資', isCash: false, archived: false },
+        { id: 'm-card', type: 'liability', name: 'クレジットカード', isCash: false, archived: false },
+        { id: 'm-eq', type: 'equity', name: '元入金', isCash: false, archived: false },
+        { id: 'm-rev', type: 'revenue', name: '給与・収入', isCash: false, archived: false },
+        { id: 'm-food', type: 'expense', name: '食費', isCash: false, archived: false },
+        { id: 'm-house', type: 'expense', name: '住居費', isCash: false, archived: false },
+        { id: 'm-tax', type: 'expense', name: '税金・社会保険', isCash: false, archived: false }
+      ],
+      accounts: [
+        { id: 'a-bank', majorId: 'm-cash', name: '〇〇銀行', archived: false },
+        { id: 'a-wallet', majorId: 'm-cash', name: '現金', archived: false },
+        { id: 'a-pay', majorId: 'm-emoney', name: '〇〇ペイ', archived: false },
+        { id: 'a-nisa', majorId: 'm-invest', name: 'NISA口座', archived: false },
+        { id: 'a-cc', majorId: 'm-card', name: 'メインカード', archived: false },
+        { id: 'a-capital', majorId: 'm-eq', name: '期首元入金', archived: false },
+        { id: 'a-salary', majorId: 'm-rev', name: '給与', archived: false },
+        { id: 'a-eatout', majorId: 'm-food', name: '外食', archived: false },
+        { id: 'a-rent', majorId: 'm-house', name: '家賃', archived: false },
+        { id: 'a-tax', majorId: 'm-tax', name: '源泉・住民税', archived: false }
+      ],
+      cardConfigs: {
+        'a-cc': { closingDay: 31, payMonthOffset: 1, payDay: 27 }
+      },
+      entries: [
+        {
+          id: 'e-1', date: '2026-12-01', memo: '期首残高',
+          debits: [{ accountId: 'a-bank', amount: 1000000 }],
+          credits: [{ accountId: 'a-capital', amount: 1000000 }]
+        },
+        {
+          id: 'e-2', date: '2026-12-20', memo: '給与（複合仕訳例）',
+          debits: [{ accountId: 'a-bank', amount: 80000 }, { accountId: 'a-tax', amount: 20000 }],
+          credits: [{ accountId: 'a-salary', amount: 100000 }]
+        },
+        {
+          id: 'e-3', date: '2026-12-22', memo: '外食（カード）',
+          debits: [{ accountId: 'a-eatout', amount: 100000 }],
+          credits: [{ accountId: 'a-cc', amount: 100000 }]
+        },
+        {
+          id: 'e-4', date: '2027-01-10', memo: '翌月カード利用例',
+          debits: [{ accountId: 'a-eatout', amount: 50000 }],
+          credits: [{ accountId: 'a-cc', amount: 50000 }]
+        }
+      ]
+    });
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 2) return parsed;
+        return migrateLegacy(parsed);
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function migrateLegacy(legacy) {
+      const base = defaultState();
+      if (!legacy || !Array.isArray(legacy.entries)) return base;
+      const converted = legacy.entries.map((e, i) => ({
+        id: e.id || `mig-${i}`,
+        date: e.date || '2026-12-01',
+        memo: e.memo || '移行仕訳',
+        debits: [{ accountId: 'a-bank', amount: Number(e.amount || 0) }],
+        credits: [{ accountId: 'a-capital', amount: Number(e.amount || 0) }]
+      }));
+      return { ...base, entries: converted };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    const fmtYen = (n) => `¥${Math.round(n).toLocaleString('ja-JP')}`;
+    const majorById = (id) => state.majors.find(m => m.id === id);
+    const accountById = (id) => state.accounts.find(a => a.id === id);
+
+    function init() {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      document.getElementById('targetMonth').value = '2026-12';
+      document.getElementById('entryDate').value = `${ym}-24`;
+      document.getElementById('targetMonth').addEventListener('change', renderAll);
+
+      draftDebit = [{ majorId: 'm-cash', accountId: 'a-bank', amount: 0 }];
+      draftCredit = [{ majorId: 'm-rev', accountId: 'a-salary', amount: 0 }];
+      buildCalcKeys();
+      renderAll();
+    }
+
+    function switchView(name) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`view-${name}`).classList.add('active');
+      document.querySelectorAll('.bottom-nav button').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === name);
+      });
+      renderAll();
+    }
+
+    function calcMetrics(monthStr) {
+      const [y, m] = monthStr.split('-').map(Number);
+      const monthEnd = new Date(y, m, 0).toISOString().slice(0, 10);
+      const balances = {};
+      const monthFlow = {};
+      let cfNet = 0;
+      const cfDetails = {};
+
+      for (const e of state.entries) {
+        const inMonth = e.date.startsWith(monthStr);
+        const upToEnd = e.date <= monthEnd;
+
+        for (const l of e.debits) {
+          const acc = accountById(l.accountId);
+          if (!acc) continue;
+          const maj = majorById(acc.majorId);
+          if (upToEnd) balances[acc.id] = (balances[acc.id] || 0) + l.amount;
+          if (inMonth) {
+            monthFlow[acc.id] = (monthFlow[acc.id] || 0) + l.amount;
+            if (maj?.isCash) {
+              cfNet += l.amount;
+              cfDetails[acc.id] = (cfDetails[acc.id] || 0) + l.amount;
+            }
+          }
+        }
+        for (const l of e.credits) {
+          const acc = accountById(l.accountId);
+          if (!acc) continue;
+          const maj = majorById(acc.majorId);
+          if (upToEnd) balances[acc.id] = (balances[acc.id] || 0) - l.amount;
+          if (inMonth) {
+            monthFlow[acc.id] = (monthFlow[acc.id] || 0) - l.amount;
+            if (maj?.isCash) {
+              cfNet -= l.amount;
+              cfDetails[acc.id] = (cfDetails[acc.id] || 0) - l.amount;
+            }
+          }
+        }
+      }
+
+      const sumByType = (type, src) => state.accounts
+        .filter(a => majorById(a.majorId)?.type === type)
+        .reduce((s, a) => {
+          const v = src[a.id] || 0;
+          return s + (type === 'asset' || type === 'expense' ? v : -v);
+        }, 0);
+
+      const assets = sumByType('asset', balances);
+      const liabilities = sumByType('liability', balances);
+      const equity = sumByType('equity', balances);
+      const revenue = sumByType('revenue', monthFlow);
+      const expense = sumByType('expense', monthFlow);
+      const cashBalance = state.accounts
+        .filter(a => majorById(a.majorId)?.isCash)
+        .reduce((s, a) => s + (balances[a.id] || 0), 0);
+
+      const bsDiff = Math.abs(assets - (liabilities + equity + (revenue - expense)));
+      return { balances, monthFlow, assets, liabilities, equity, revenue, expense, cashBalance, cfNet, cfDetails, bsDiff };
+    }
+
+    function renderAll() {
+      const monthStr = document.getElementById('targetMonth').value || '2026-12';
+      const met = calcMetrics(monthStr);
+
+      document.getElementById('statusBadges').innerHTML = `
+        <span class="badge ${met.bsDiff === 0 ? 'ok' : 'bad'}">${met.bsDiff === 0 ? 'BS一致' : 'BS差額 ' + fmtYen(met.bsDiff)}</span>
+        <span class="badge info">CFネット ${fmtYen(met.cfNet)}</span>
+      `;
+
+      document.getElementById('kpiGrid').innerHTML = `
+        <button class="kpi" onclick="switchView('reports')">
+          <div class="label">純資産（BS・${monthStr}末）</div>
+          <div class="val">${fmtYen(met.assets - met.liabilities)}</div>
+          <div class="sub">資産 ${fmtYen(met.assets)} / 負債 ${fmtYen(met.liabilities)}</div>
+        </button>
+        <button class="kpi" onclick="switchView('reports')">
+          <div class="label">当期収支（PL・${monthStr}）</div>
+          <div class="val" style="color:${met.revenue - met.expense >= 0 ? 'var(--ok)' : 'var(--bad)'}">${fmtYen(met.revenue - met.expense)}</div>
+          <div class="sub">収益 ${fmtYen(met.revenue)} / 費用 ${fmtYen(met.expense)}</div>
+        </button>
+        <button class="kpi" onclick="switchView('reports')">
+          <div class="label">現金・預金残高（BS）</div>
+          <div class="val">${fmtYen(met.cashBalance)}</div>
+          <div class="sub">タップで詳細へ</div>
+        </button>
+        <button class="kpi" onclick="switchView('reports')">
+          <div class="label">CF純増減（${monthStr}）</div>
+          <div class="val" style="color:var(--accent)">${fmtYen(met.cfNet)}</div>
+          <div class="sub">現金・預金ネット変動</div>
+        </button>
+      `;
+
+      renderCardSummary(monthStr, met.balances);
+      renderCostChart(monthStr, met.monthFlow);
+      renderEntryLines();
+      renderReports(met);
+      renderLedger();
+      renderSettings();
+    }
+
+    function computeBillingBucket(dateStr, cfg) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const closing = Number(cfg.closingDay || 31);
+      const offset = Number(cfg.payMonthOffset || 1);
+      const payDay = Number(cfg.payDay || 27);
+      const billMonthIndex = (y * 12 + (m - 1)) + (d <= closing ? 0 : 1) + offset;
+      const py = Math.floor(billMonthIndex / 12);
+      const pm = (billMonthIndex % 12) + 1;
+      const lastDay = new Date(py, pm, 0).getDate();
+      return `${py}-${String(pm).padStart(2, '0')}-${String(Math.min(payDay, lastDay)).padStart(2, '0')}`;
+    }
+
+    function renderCardSummary(monthStr, balances) {
+      const el = document.getElementById('cardSummary');
+      const entries = Object.entries(state.cardConfigs);
+      if (!entries.length) {
+        el.innerHTML = '<div class="muted">カード設定がありません。</div>';
+        return;
+      }
+      el.innerHTML = entries.map(([accId, cfg]) => {
+        const acc = accountById(accId);
+        if (!acc) return '';
+        const buckets = {};
+        for (const e of state.entries) {
+          for (const l of e.credits) {
+            if (l.accountId === accId) {
+              const payDate = computeBillingBucket(e.date, cfg);
+              buckets[payDate] = (buckets[payDate] || 0) + l.amount;
+            }
+          }
+          for (const l of e.debits) {
+            if (l.accountId === accId) {
+              // 引き落としは古い枠からFIFO充当表示
+              let rem = l.amount;
+              for (const k of Object.keys(buckets).sort()) {
+                if (rem <= 0) break;
+                const take = Math.min(buckets[k], rem);
+                buckets[k] -= take;
+                rem -= take;
+              }
+            }
+          }
+        }
+        const sorted = Object.entries(buckets).filter(([, v]) => v > 0).sort();
+        const nextPay = sorted[0] ? `${sorted[0][0]}: ${fmtYen(sorted[0][1])}` : 'なし';
+        const laterSum = sorted.slice(1).reduce((s, [, v]) => s + v, 0);
+        return `
+          <div class="row-item">
+            <div>
+              <strong>${acc.name}</strong>
+              <div class="muted">次回支払予定 ${nextPay} / 未決済(以降) ${fmtYen(laterSum)}</div>
+            </div>
+            <strong>BS残高 ${fmtYen(-(balances[accId] || 0))}</strong>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCostChart(monthStr, monthFlow) {
+      const canvas = document.getElementById('costChart');
+      const ctx = canvas.getContext('2d');
+      const legend = document.getElementById('costLegend');
+      const items = state.majors
+        .filter(m => m.type === 'expense' && !m.archived)
+        .map(m => {
+          const val = state.accounts
+            .filter(a => a.majorId === m.id)
+            .reduce((s, a) => s + (monthFlow[a.id] || 0), 0);
+          return { name: m.name, val: Math.max(0, val) };
+        })
+        .filter(x => x.val > 0);
+
+      const total = items.reduce((s, x) => s + x.val, 0);
+      const colors = ['#0969da', '#1a7f37', '#9a6700', '#cf222e', '#8250df', '#0e8a16'];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!total) {
+        legend.innerHTML = '<div class="muted">対象月の費用データがありません。</div>';
+        return;
+      }
+
+      let angle = -Math.PI / 2;
+      const cx = canvas.width / 2, cy = canvas.height / 2, r = 110;
+      items.forEach((it, idx) => {
+        const slice = (it.val / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, angle, angle + slice);
+        ctx.closePath();
+        ctx.fillStyle = colors[idx % colors.length];
+        ctx.fill();
+        angle += slice;
+      });
+      ctx.beginPath();
+      ctx.arc(cx, cy, 52, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+
+      legend.innerHTML = items.map((it, idx) => `
+        <div class="row-item">
+          <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${colors[idx % colors.length]};margin-right:6px;"></span>${it.name}</span>
+          <strong>${fmtYen(it.val)} (${Math.round((it.val / total) * 100)}%)</strong>
+        </div>
+      `).join('');
+    }
+
+    function renderEntryLines() {
+      const renderSide = (side, arr) => {
+        const container = document.getElementById(`${side}Lines`);
+        container.innerHTML = arr.map((line, i) => {
+          const majors = state.majors.filter(m => !m.archived);
+          const accs = state.accounts.filter(a => a.majorId === line.majorId && !a.archived);
+          if (!accs.length && majors.length) {
+            line.majorId = majors[0].id;
+            const fallback = state.accounts.filter(a => a.majorId === line.majorId);
+            line.accountId = fallback[0]?.id || '';
+          }
+          return `
+            <div class="entry-line">
+              <select onchange="onLineMajorChange('${side}', ${i}, this.value)">
+                ${majors.map(m => `<option value="${m.id}" ${m.id === line.majorId ? 'selected' : ''}>${m.name}</option>`).join('')}
+              </select>
+              <select onchange="onLineAccChange('${side}', ${i}, this.value)">
+                ${state.accounts.filter(a => a.majorId === line.majorId && !a.archived).map(a => `<option value="${a.id}" ${a.id === line.accountId ? 'selected' : ''}>${a.name}</option>`).join('')}
+              </select>
+              <button class="amt-btn" onclick="openCalc('${side}', ${i})">${fmtYen(line.amount)}</button>
+              <button class="rm-btn" onclick="removeLine('${side}', ${i})">×</button>
+            </div>
+          `;
+        }).join('');
+      };
+      renderSide('debit', draftDebit);
+      renderSide('credit', draftCredit);
+
+      const dSum = draftDebit.reduce((s, l) => s + Number(l.amount || 0), 0);
+      const cSum = draftCredit.reduce((s, l) => s + Number(l.amount || 0), 0);
+      document.getElementById('debitTotal').textContent = fmtYen(dSum);
+      document.getElementById('creditTotal').textContent = fmtYen(cSum);
+      const msg = document.getElementById('balanceMsg');
+      if (dSum === cSum && dSum > 0) {
+        msg.textContent = '貸借一致（登録可能）';
+        msg.style.color = 'var(--ok)';
+      } else {
+        msg.textContent = `差額: ${fmtYen(dSum - cSum)}（借方＝貸方にしてください）`;
+        msg.style.color = 'var(--bad)';
+      }
+    }
+
+    function addLine(side) {
+      const m = state.majors.find(x => !x.archived);
+      const a = state.accounts.find(x => x.majorId === m?.id && !x.archived);
+      const item = { majorId: m?.id || '', accountId: a?.id || '', amount: 0 };
+      if (side === 'debit') draftDebit.push(item); else draftCredit.push(item);
+      renderEntryLines();
+    }
+    function removeLine(side, i) {
+      const arr = side === 'debit' ? draftDebit : draftCredit;
+      if (arr.length <= 1) return;
+      arr.splice(i, 1);
+      renderEntryLines();
+    }
+    function onLineMajorChange(side, i, majorId) {
+      const arr = side === 'debit' ? draftDebit : draftCredit;
+      arr[i].majorId = majorId;
+      const first = state.accounts.find(a => a.majorId === majorId && !a.archived);
+      arr[i].accountId = first ? first.id : '';
+      renderEntryLines();
+    }
+    function onLineAccChange(side, i, accId) {
+      const arr = side === 'debit' ? draftDebit : draftCredit;
+      arr[i].accountId = accId;
+    }
+
+    function saveEntry() {
+      const dSum = draftDebit.reduce((s, l) => s + Number(l.amount || 0), 0);
+      const cSum = draftCredit.reduce((s, l) => s + Number(l.amount || 0), 0);
+      if (dSum <= 0 || dSum !== cSum) {
+        alert('借方合計と貸方合計を一致させてください。');
+        return;
+      }
+      state.entries.unshift({
+        id: 'e-' + Date.now(),
+        date: document.getElementById('entryDate').value,
+        memo: document.getElementById('entryMemo').value || '仕訳',
+        debits: draftDebit.map(l => ({ accountId: l.accountId, amount: Number(l.amount) })),
+        credits: draftCredit.map(l => ({ accountId: l.accountId, amount: Number(l.amount) }))
+      });
+      saveState();
+      document.getElementById('entryMemo').value = '';
+      renderAll();
+      alert('仕訳を登録しました。');
+    }
+
+    function toggleSplitMode() {
+      stackedReports = !stackedReports;
+      document.querySelectorAll('.split-grid').forEach(el => el.classList.toggle('stacked', stackedReports));
+    }
+
+    function renderReports(met) {
+      const listByType = (type, src, invert = false) => state.accounts
+        .filter(a => majorById(a.majorId)?.type === type)
+        .map(a => {
+          const raw = src[a.id] || 0;
+          const val = invert ? -raw : raw;
+          return `<div class="row-item"><span>${majorById(a.majorId)?.name} / ${a.name}</span><strong>${fmtYen(val)}</strong></div>`;
+        }).join('');
+
+      document.getElementById('bsSplit').innerHTML = `
+        <div><strong>資産の部（借方）</strong>${listByType('asset', met.balances, false)}</div>
+        <div>
+          <strong>負債の部（貸方）</strong>${listByType('liability', met.balances, true)}
+          <strong style="display:block;margin-top:10px;">純資産の部（貸方）</strong>${listByType('equity', met.balances, true)}
+          <div class="row-item"><span>当期純利益</span><strong>${fmtYen(met.revenue - met.expense)}</strong></div>
+        </div>
+      `;
+      document.getElementById('plSplit').innerHTML = `
+        <div><strong>費用の部（借方）</strong>${listByType('expense', met.monthFlow, false)}</div>
+        <div>
+          <strong>収益の部（貸方）</strong>${listByType('revenue', met.monthFlow, true)}
+          <div class="row-item"><span>当期純利益</span><strong>${fmtYen(met.revenue - met.expense)}</strong></div>
+        </div>
+      `;
+      const cfRows = Object.entries(met.cfDetails).map(([accId, delta]) =>
+        `<div class="row-item"><span>${accountById(accId)?.name || accId}</span><strong>${fmtYen(delta)}</strong></div>`
+      ).join('');
+      document.getElementById('cfBox').innerHTML = `
+        <div class="row-item"><span>現金・預金ネット増減</span><strong>${fmtYen(met.cfNet)}</strong></div>
+        ${cfRows || '<div class="muted">対象月の現金・預金変動なし</div>'}
+      `;
+    }
+
+    function renderLedger() {
+      const q = (document.getElementById('searchText').value || '').trim().toLowerCase();
+      const amt = Number(document.getElementById('searchAmount').value || 0);
+      const monthOnly = document.getElementById('filterMonthOnly').checked;
+      const monthStr = document.getElementById('targetMonth').value;
+
+      const filtered = state.entries.filter(e => {
+        if (monthOnly && !e.date.startsWith(monthStr)) return false;
+        const total = e.debits.reduce((s, l) => s + l.amount, 0);
+        if (amt && total !== amt) return false;
+        if (q) {
+          const names = [...e.debits, ...e.credits].map(l => accountById(l.accountId)?.name || '').join(' ');
+          if (!`${e.memo} ${names}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('ledgerList').innerHTML = filtered.map(e => {
+        const total = e.debits.reduce((s, l) => s + l.amount, 0);
+        const dTxt = e.debits.map(l => `${accountById(l.accountId)?.name} ${fmtYen(l.amount)}`).join(' / ');
+        const cTxt = e.credits.map(l => `${accountById(l.accountId)?.name} ${fmtYen(l.amount)}`).join(' / ');
+        return `
+          <div class="entry-card" onclick="this.classList.toggle('open')">
+            <div class="entry-head">
+              <span>${e.date} ｜ ${e.memo}</span>
+              <span>${fmtYen(total)}</span>
+            </div>
+            <div class="entry-detail">
+              <div>借方: ${dTxt}</div>
+              <div>貸方: ${cTxt}</div>
+              <div style="margin-top:8px;"><button class="danger" onclick="event.stopPropagation();deleteEntry('${e.id}')">削除</button></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="card muted">該当する仕訳がありません。</div>';
+    }
+
+    function deleteEntry(id) {
+      state.entries = state.entries.filter(e => e.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function syncMajorSelect() {
+      const t = document.getElementById('newMajorType').value;
+      const sel = document.getElementById('targetMajorSelect');
+      sel.innerHTML = state.majors.filter(m => m.type === t && !m.archived)
+        .map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    }
+
+    function addMajor() {
+      const type = document.getElementById('newMajorType').value;
+      const name = document.getElementById('newMajorName').value.trim();
+      const isCash = document.getElementById('newMajorCash').checked;
+      if (!name) return;
+      state.majors.push({ id: 'm-' + Date.now(), type, name, isCash, archived: false });
+      document.getElementById('newMajorName').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function addAccount() {
+      const majorId = document.getElementById('targetMajorSelect').value;
+      const name = document.getElementById('newAccountName').value.trim();
+      if (!majorId || !name) return;
+      state.accounts.push({ id: 'a-' + Date.now(), majorId, name, archived: false });
+      document.getElementById('newAccountName').value = '';
+      saveState();
+      renderAll();
+    }
+
+    function saveCardConfig() {
+      const accId = document.getElementById('cardAccountSelect').value;
+      if (!accId) return;
+      state.cardConfigs[accId] = {
+        closingDay: Number(document.getElementById('cardClosing').value || 31),
+        payMonthOffset: Number(document.getElementById('cardOffset').value || 1),
+        payDay: Number(document.getElementById('cardPayDay').value || 27)
+      };
+      saveState();
+      renderAll();
+    }
+
+    function renderSettings() {
+      syncMajorSelect();
+      const liabAccs = state.accounts.filter(a => majorById(a.majorId)?.type === 'liability' && !a.archived);
+      document.getElementById('cardAccountSelect').innerHTML = liabAccs
+        .map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+      document.getElementById('cardConfigList').innerHTML = Object.entries(state.cardConfigs).map(([id, c]) =>
+        `<div class="row-item"><span>${accountById(id)?.name || id}</span><span class="muted">${c.closingDay}日締 / +${c.payMonthOffset}月 ${c.payDay}日払</span></div>`
+      ).join('');
+      document.getElementById('accountTree').innerHTML = state.majors.map(m => {
+        const children = state.accounts.filter(a => a.majorId === m.id);
+        return `
+          <div class="row-item">
+            <div>
+              <strong>[${m.type}] ${m.name}</strong> ${m.isCash ? '<span class="badge info">CF対象</span>' : ''}
+              <div class="muted">${children.map(c => c.name).join(' / ') || '中区分なし'}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Calculator (safe token evaluator)
+    function openCalc(side, i) {
+      calcTarget = { side, i };
+      const arr = side === 'debit' ? draftDebit : draftCredit;
+      calcExprStr = String(arr[i].amount || '');
+      updateCalcDisplay();
+      document.getElementById('calcSheet').classList.add('open');
+    }
+    function closeCalc() {
+      document.getElementById('calcSheet').classList.remove('open');
+      calcTarget = null;
+    }
+    function buildCalcKeys() {
+      const keys = ['7','8','9','/','4','5','6','*','1','2','3','-','C','0','=','+'];
+      document.getElementById('calcKeys').innerHTML = keys.map(k =>
+        `<button class="${k==='='?'primary':''}" onclick="pressCalc('${k}')">${k}</button>`
+      ).join('');
+    }
+    function safeEval(expr) {
+      const clean = expr.replace(/[^0-9+\-*/.]/g, '');
+      if (!clean) return 0;
+      const tokens = clean.match(/(\d+\.?\d*|[+\-*/])/g) || [];
+      const values = [];
+      const ops = [];
+      const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+      const apply = () => {
+        const b = values.pop(), a = values.pop(), op = ops.pop();
+        if (a === undefined || b === undefined) return;
+        if (op === '+') values.push(a + b);
+        if (op === '-') values.push(a - b);
+        if (op === '*') values.push(a * b);
+        if (op === '/') values.push(b === 0 ? 0 : a / b);
+      };
+      for (const t of tokens) {
+        if (/^\d/.test(t)) values.push(Number(t));
+        else {
+          while (ops.length && prec[ops[ops.length - 1]] >= prec[t]) apply();
+          ops.push(t);
+        }
+      }
+      while (ops.length) apply();
+      return Math.round(values[0] || 0);
+    }
+    function pressCalc(k) {
+      if (k === 'C') { calcExprStr = ''; updateCalcDisplay(); return; }
+      if (k === '=') {
+        const val = safeEval(calcExprStr);
+        if (calcTarget) {
+          const arr = calcTarget.side === 'debit' ? draftDebit : draftCredit;
+          arr[calcTarget.i].amount = val;
+          renderEntryLines();
+        }
+        closeCalc();
+        return;
+      }
+      calcExprStr += k;
+      updateCalcDisplay();
+    }
+    function updateCalcDisplay() {
+      document.getElementById('calcExpr').textContent = calcExprStr;
+      document.getElementById('calcVal').textContent = fmtYen(safeEval(calcExprStr));
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `kakeibo-v2-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+    function importJSON(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const raw = JSON.parse(reader.result);
+          state = raw.version === 2 ? raw : migrateLegacy(raw);
+          saveState();
+          renderAll();
+          alert('復元しました。');
+        } catch { alert('JSONの読み込みに失敗しました。'); }
+      };
+      reader.readAsText(file);
+    }
+    function resetDemo() {
+      if (!confirm('初期データに戻しますか？')) return;
+      state = defaultState();
+      saveState();
+      renderAll();
+    }
+
+    init();
+  </script>
+</body>
+</html>
