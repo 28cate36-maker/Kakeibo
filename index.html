@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>複式簿記 家計簿アプリ（BS・PL・CF）</title>
+
+  <!-- PWA / ホーム画面設定 -->
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="複式家計簿" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- ヘッダー -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">複式簿記 家計簿アプリ</h1>
+          <span id="bsBalanceBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+            BS一致
+          </span>
+          <span id="cfCheckBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800">
+            CF現金一致
+          </span>
+          <span id="swStatusBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            PWA確認中
+          </span>
+        </div>
+        <p class="text-sm text-slate-500 mt-1">
+          仕訳から BS（貸借対照表）・PL（損益計算書）・CF（キャッシュフロー計算書）を自動集計
+        </p>
+      </div>
+
+      <!-- 操作ボタン群 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="exportJsonBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition">
+          JSON保存
+        </button>
+        <label for="importJsonInput" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition cursor-pointer">
+          JSON復元
+        </label>
+        <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+
+        <button id="exportCsvBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+          CSV出力
+        </button>
+        <button id="resetSampleBtn" type="button" class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-sm font-medium hover:bg-amber-100 transition">
+          初期データに戻す
+        </button>
+      </div>
+    </header>
+
+    <!-- KPIカード -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500">純資産（BS）</p>
+        <p id="kpiNetWorth" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">¥0</p>
+        <p id="kpiAssetsLiab" class="text-xs text-slate-500 mt-1">資産 ¥0 / 負債 ¥0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500">当期収支（PL）</p>
+        <p id="kpiNetIncome" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">¥0</p>
+        <p id="kpiRevExp" class="text-xs text-slate-500 mt-1">収益 ¥0 / 費用 ¥0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500">現金・預金残高（BS）</p>
+        <p id="kpiCash" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">¥0</p>
+        <p id="kpiCfEnd" class="text-xs text-slate-500 mt-1">CF期末残高 ¥0</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-slate-500">営業CF（CF）</p>
+        <p id="kpiOperatingCf" class="text-xl sm:text-2xl font-bold text-sky-700 mt-1">¥0</p>
+        <p id="kpiInvestingCf" class="text-xs text-slate-500 mt-1">投資CF ¥0</p>
+      </div>
+    </section>
+
+    <!-- テンプレート＆仕訳入力 -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900">仕訳入力</h2>
+          <div class="flex flex-wrap gap-1.5" id="templateButtons"></div>
+        </div>
+
+        <form id="journalForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">日付</label>
+            <input type="date" id="entryDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">借方科目</label>
+            <select id="debitAccount" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">貸方科目</label>
+            <select id="creditAccount" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">金額（円）</label>
+            <input type="number" id="entryAmount" min="1" step="1" required placeholder="5000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">CF区分</label>
+            <select id="cfCategory" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="operating">営業CF</option>
+              <option value="investing">投資CF</option>
+              <option value="financing">財務CF</option>
+              <option value="none">資金移動外</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">摘要・メモ</label>
+            <input type="text" id="entryMemo" placeholder="スーパー買い物" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-6 flex justify-end">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition">
+              仕訳を追加
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- グラフ -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <h2 class="text-base font-bold text-slate-900 mb-3">BS・PL 構成比</h2>
+        <div class="h-56">
+          <canvas id="summaryChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- BS / PL / CF 3表 -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- BS -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-2">BS（貸借対照表）</h2>
+        <div class="space-y-3 text-sm">
+          <div>
+            <p class="font-semibold text-slate-700 mb-1">資産の部</p>
+            <div id="bsAssets" class="space-y-1"></div>
+          </div>
+          <div>
+            <p class="font-semibold text-slate-700 mb-1">負債の部</p>
+            <div id="bsLiabilities" class="space-y-1"></div>
+          </div>
+          <div>
+            <p class="font-semibold text-slate-700 mb-1">純資産の部</p>
+            <div id="bsEquity" class="space-y-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PL -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-2">PL（損益計算書）</h2>
+        <div class="space-y-3 text-sm">
+          <div>
+            <p class="font-semibold text-slate-700 mb-1">収益の部</p>
+            <div id="plRevenues" class="space-y-1"></div>
+          </div>
+          <div>
+            <p class="font-semibold text-slate-700 mb-1">費用の部</p>
+            <div id="plExpenses" class="space-y-1"></div>
+          </div>
+          <div class="pt-2 border-t border-slate-200 flex justify-between font-bold">
+            <span>当期純利益（余剰）</span>
+            <span id="plNetIncome">¥0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CF -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-2">CF（キャッシュフロー計算書）</h2>
+        <div id="cfBreakdown" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- 仕訳一覧 -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold text-slate-900">仕訳帳</h2>
+        <span id="entryCount" class="text-xs text-slate-500">0件</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="border-b border-slate-200 text-slate-500 text-xs">
+            <tr>
+              <th class="py-2 pr-3">日付</th>
+              <th class="py-2 pr-3">借方</th>
+              <th class="py-2 pr-3">貸方</th>
+              <th class="py-2 pr-3 text-right">金額</th>
+              <th class="py-2 pr-3">CF</th>
+              <th class="py-2 pr-3">摘要</th>
+              <th class="py-2 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="journalTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'double_entry_kakeibo_v1';
+
+    const ACCOUNTS = {
+      // 資産
+      '現金': { type: 'asset', isCash: true },
+      '普通預金': { type: 'asset', isCash: true },
+      '投資有価証券（NISA）': { type: 'asset', isCash: false },
+      // 負債
+      '未払金（クレカ）': { type: 'liability' },
+      '住宅ローン': { type: 'liability' },
+      // 純資産
+      '元入金': { type: 'equity' },
+      // 収益
+      '給与収入': { type: 'revenue' },
+      '配当・雑収入': { type: 'revenue' },
+      // 費用
+      '食費': { type: 'expense' },
+      '住居費': { type: 'expense' },
+      '日用品・雑費': { type: 'expense' },
+      '交際・レジャー': { type: 'expense' }
+    };
+
+    const TEMPLATES = [
+      { label: '給与受取', debit: '普通預金', credit: '給与収入', amount: 300000, cf: 'operating', memo: '給与振込' },
+      { label: '食費（現金）', debit: '食費', credit: '現金', amount: 1500, cf: 'operating', memo: 'スーパー' },
+      { label: '買い物（クレカ）', debit: '日用品・雑費', credit: '未払金（クレカ）', amount: 4200, cf: 'none', memo: 'クレカ利用' },
+      { label: 'クレカ引き落とし', debit: '未払金（クレカ）', credit: '普通預金', amount: 4200, cf: 'operating', memo: '口座引落' },
+      { label: 'NISA積立', debit: '投資有価証券（NISA）', credit: '普通預金', amount: 30000, cf: 'investing', memo: 'つみたて投資' },
+      { label: '家賃振込', debit: '住居費', credit: '普通預金', amount: 85000, cf: 'operating', memo: '家賃' }
+    ];
+
+    const INITIAL_ENTRIES = [
+      { id: 'init-1', date: '2026-12-01', debit: '普通預金', credit: '元入金', amount: 800000, cf: 'none', memo: '期首残高' },
+      { id: 'init-2', date: '2026-12-01', debit: '現金', credit: '元入金', amount: 30000, cf: 'none', memo: '期首現金' },
+      { id: 'init-3', date: '2026-12-05', debit: '普通預金', credit: '給与収入', amount: 320000, cf: 'operating', memo: '12月給与' },
+      { id: 'init-4', date: '2026-12-06', debit: '住居費', credit: '普通預金', amount: 90000, cf: 'operating', memo: '家賃' },
+      { id: 'init-5', date: '2026-12-10', debit: '食費', credit: '未払金（クレカ）', amount: 24000, cf: 'none', memo: 'まとめ買い' },
+      { id: 'init-6', date: '2026-12-15', debit: '投資有価証券（NISA）', credit: '普通預金', amount: 50000, cf: 'investing', memo: 'NISA積立' }
+    ];
+
+    let entries = [];
+    let chartInstance = null;
+
+    const fmtYen = (n) =>
+      new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 }).format(n);
+
+    function loadEntries() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          entries = structuredClone(INITIAL_ENTRIES);
+          saveEntries();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        entries = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.entries) ? parsed.entries : structuredClone(INITIAL_ENTRIES));
+      } catch {
+        entries = structuredClone(INITIAL_ENTRIES);
+      }
+    }
+
+    function saveEntries() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    function populateSelects() {
+      const names = Object.keys(ACCOUNTS);
+      const debitSel = document.getElementById('debitAccount');
+      const creditSel = document.getElementById('creditAccount');
+      debitSel.innerHTML = names.map((n) => `<option value="${n}">${n}</option>`).join('');
+      creditSel.innerHTML = names.map((n) => `<option value="${n}">${n}</option>`).join('');
+      debitSel.value = '食費';
+      creditSel.value = '現金';
+    }
+
+    function renderTemplates() {
+      const wrap = document.getElementById('templateButtons');
+      wrap.innerHTML = '';
+      TEMPLATES.forEach((t) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition';
+        btn.textContent = t.label;
+        btn.addEventListener('click', () => {
+          document.getElementById('debitAccount').value = t.debit;
+          document.getElementById('creditAccount').value = t.credit;
+          document.getElementById('entryAmount').value = t.amount;
+          document.getElementById('cfCategory').value = t.cf;
+          document.getElementById('entryMemo').value = t.memo;
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function calculateStatements() {
+      const balances = {};
+      Object.keys(ACCOUNTS).forEach((k) => (balances[k] = 0));
+
+      let opCf = 0;
+      let invCf = 0;
+      let finCf = 0;
+      let cashDeltaFromCf = 0;
+
+      entries.forEach((e) => {
+        const amt = Number(e.amount) || 0;
+        const dMeta = ACCOUNTS[e.debit];
+        const cMeta = ACCOUNTS[e.credit];
+        if (!dMeta || !cMeta) return;
+
+        if (dMeta.type === 'asset' || dMeta.type === 'expense') balances[e.debit] += amt;
+        else balances[e.debit] -= amt;
+
+        if (cMeta.type === 'liability' || cMeta.type === 'equity' || cMeta.type === 'revenue') balances[e.credit] += amt;
+        else balances[e.credit] -= amt;
+
+        const dCash = Boolean(dMeta.isCash);
+        const cCash = Boolean(cMeta.isCash);
+        if (dCash !== cCash) {
+          const delta = dCash ? amt : -amt;
+          cashDeltaFromCf += delta;
+          if (e.cf === 'operating') opCf += delta;
+          else if (e.cf === 'investing') invCf += delta;
+          else if (e.cf === 'financing') finCf += delta;
+        }
+      });
+
+      const sumByType = (type) =>
+        Object.entries(ACCOUNTS)
+          .filter(([, m]) => m.type === type)
+          .reduce((acc, [name]) => acc + (balances[name] || 0), 0);
+
+      const totalAssets = sumByType('asset');
+      const totalLiabilities = sumByType('liability');
+      const baseEquity = sumByType('equity');
+      const totalRevenues = sumByType('revenue');
+      const totalExpenses = sumByType('expense');
+      const netIncome = totalRevenues - totalExpenses;
+      const totalEquity = baseEquity + netIncome;
+
+      const cashBalance = Object.entries(ACCOUNTS)
+        .filter(([, m]) => m.isCash)
+        .reduce((acc, [name]) => acc + (balances[name] || 0), 0);
+
+      return {
+        balances,
+        totalAssets,
+        totalLiabilities,
+        totalEquity,
+        totalRevenues,
+        totalExpenses,
+        netIncome,
+        cashBalance,
+        opCf,
+        invCf,
+        finCf,
+        cashDeltaFromCf
+      };
+    }
+
+    function renderRows(containerId, items, showZero = false) {
+      const el = document.getElementById(containerId);
+      const filtered = items.filter(([, v]) => showZero || v !== 0);
+      if (!filtered.length) {
+        el.innerHTML = '<p class="text-xs text-slate-400">該当なし</p>';
+        return;
+      }
+      el.innerHTML = filtered
+        .map(([name, val]) => `<div class="flex justify-between"><span>${name}</span><span class="font-medium">${fmtYen(val)}</span></div>`)
+        .join('');
+    }
+
+    function renderAll() {
+      const s = calculateStatements();
+
+      document.getElementById('kpiNetWorth').textContent = fmtYen(s.totalEquity);
+      document.getElementById('kpiAssetsLiab').textContent = `資産 ${fmtYen(s.totalAssets)} / 負債 ${fmtYen(s.totalLiabilities)}`;
+      const netIncomeEl = document.getElementById('kpiNetIncome');
+      netIncomeEl.textContent = fmtYen(s.netIncome);
+      netIncomeEl.className = `text-xl sm:text-2xl font-bold mt-1 ${s.netIncome >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      document.getElementById('kpiRevExp').textContent = `収益 ${fmtYen(s.totalRevenues)} / 費用 ${fmtYen(s.totalExpenses)}`;
+      document.getElementById('kpiCash').textContent = fmtYen(s.cashBalance);
+      document.getElementById('kpiCfEnd').textContent = `CF純増減 ${fmtYen(s.cashDeltaFromCf)}`;
+      document.getElementById('kpiOperatingCf').textContent = fmtYen(s.opCf);
+      document.getElementById('kpiInvestingCf').textContent = `投資CF ${fmtYen(s.invCf)}`;
+
+      const bsBalanced = Math.abs(s.totalAssets - (s.totalLiabilities + s.totalEquity)) < 0.01;
+      const bsBadge = document.getElementById('bsBalanceBadge');
+      bsBadge.textContent = bsBalanced ? 'BS一致' : 'BS不一致';
+      bsBadge.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${
+        bsBalanced ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+      }`;
+
+      const cfBalanced = Math.abs(s.cashBalance - s.cashDeltaFromCf) < 0.01;
+      const cfBadge = document.getElementById('cfCheckBadge');
+      cfBadge.textContent = cfBalanced ? 'CF現金一致' : 'CF要確認';
+      cfBadge.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${
+        cfBalanced ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'
+      }`;
+
+      const byType = (type) => Object.entries(ACCOUNTS).filter(([, m]) => m.type === type).map(([n]) => [n, s.balances[n]]);
+      renderRows('bsAssets', byType('asset'));
+      renderRows('bsLiabilities', byType('liability'));
+      renderRows('bsEquity', [...byType('equity'), ['当期純利益', s.netIncome]]);
+
+      renderRows('plRevenues', byType('revenue'));
+      renderRows('plExpenses', byType('expense'));
+      document.getElementById('plNetIncome').textContent = fmtYen(s.netIncome);
+
+      document.getElementById('cfBreakdown').innerHTML = `
+        <div class="flex justify-between"><span>営業キャッシュフロー</span><span class="font-semibold">${fmtYen(s.opCf)}</span></div>
+        <div class="flex justify-between"><span>投資キャッシュフロー</span><span class="font-semibold">${fmtYen(s.invCf)}</span></div>
+        <div class="flex justify-between"><span>財務キャッシュフロー</span><span class="font-semibold">${fmtYen(s.finCf)}</span></div>
+        <div class="pt-2 border-t border-slate-200 flex justify-between font-bold">
+          <span>現金同等物 純増減額</span>
+          <span>${fmtYen(s.cashDeltaFromCf)}</span>
+        </div>
+      `;
+
+      const sorted = [...entries].sort((a, b) => b.date.localeCompare(a.date));
+      document.getElementById('entryCount').textContent = `${sorted.length}件`;
+      document.getElementById('journalTableBody').innerHTML = sorted
+        .map(
+          (e) => `
+          <tr>
+            <td class="py-2 pr-3 whitespace-nowrap">${e.date}</td>
+            <td class="py-2 pr-3">${e.debit}</td>
+            <td class="py-2 pr-3">${e.credit}</td>
+            <td class="py-2 pr-3 text-right font-medium">${fmtYen(e.amount)}</td>
+            <td class="py-2 pr-3 text-xs text-slate-500">${e.cf}</td>
+            <td class="py-2 pr-3 text-slate-600">${e.memo || ''}</td>
+            <td class="py-2 text-right">
+              <button type="button" data-delete-id="${e.id}" class="text-xs text-rose-600 hover:underline">削除</button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+
+      const ctx = document.getElementById('summaryChart');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['資産', '負債', '純資産', '収益', '費用'],
+          datasets: [{
+            label: '金額（円）',
+            data: [s.totalAssets, s.totalLiabilities, s.totalEquity, s.totalRevenues, s.totalExpenses],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function exportBackupJson() {
+      const payload = {
+        app: 'double_entry_kakeibo',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        entries
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kakeibo-backup-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const json = JSON.parse(String(reader.result));
+          const restored = Array.isArray(json) ? json : (Array.isArray(json?.entries) ? json.entries : json?.data);
+          if (!Array.isArray(restored)) throw new Error('仕訳配列が見つかりません');
+
+          const ok = window.confirm('現在の家計簿データをJSONファイルの内容で上書きしますか？');
+          if (!ok) return;
+
+          entries = restored;
+          saveEntries();
+          renderAll();
+          alert('JSONデータを復元しました。');
+        } catch (err) {
+          console.error(err);
+          alert('JSONの読み込みに失敗しました。バックアップファイルを確認してください。');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function exportCsv() {
+      const header = ['id', 'date', 'debit', 'credit', 'amount', 'cf', 'memo'];
+      const lines = [
+        header.join(','),
+        ...entries.map((e) => header.map((k) => `"${String(e[k] ?? '').replaceAll('"', '""')}"`).join(','))
+      ];
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kakeibo-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('journalForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amount = Number(document.getElementById('entryAmount').value);
+      if (!amount || amount <= 0) return;
+
+      entries.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        date: document.getElementById('entryDate').value,
+        debit: document.getElementById('debitAccount').value,
+        credit: document.getElementById('creditAccount').value,
+        amount,
+        cf: document.getElementById('cfCategory').value,
+        memo: document.getElementById('entryMemo').value.trim()
+      });
+      saveEntries();
+      renderAll();
+      document.getElementById('entryAmount').value = '';
+      document.getElementById('entryMemo').value = '';
+    });
+
+    document.getElementById('journalTableBody').addEventListener('click', (e) => {
+      const id = e.target.getAttribute('data-delete-id');
+      if (!id) return;
+      entries = entries.filter((item) => item.id !== id);
+      saveEntries();
+      renderAll();
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', exportBackupJson);
+    document.getElementById('importJsonInput').addEventListener('change', importBackupJson);
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    document.getElementById('resetSampleBtn').addEventListener('click', () => {
+      if (!window.confirm('初期サンプルデータに戻しますか？')) return;
+      entries = structuredClone(INITIAL_ENTRIES);
+      saveEntries();
+      renderAll();
+    });
+
+    document.getElementById('entryDate').value = new Date().toISOString().slice(0, 10);
+    populateSelects();
+    renderTemplates();
+    loadEntries();
+    renderAll();
+
+    const swBadge = document.getElementById('swStatusBadge');
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './' })
+          .then(() => {
+            swBadge.textContent = 'PWA有効';
+            swBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800';
+          })
+          .catch(() => {
+            swBadge.textContent = 'SW未登録（HTTPS要）';
+            swBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+          });
+      });
+    } else {
+      swBadge.textContent = 'SW非対応';
+    }
+  </script>
+</body>
+</html>
