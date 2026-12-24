@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>複式簿記 家計簿 v3.0</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; padding-bottom: 76px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20; background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; }
+  .header-actions { display: flex; gap: 6px; align-items: center; }
+  .container { max-width: 960px; margin: 0 auto; padding: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .card h2 { margin: 0 0 10px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .btn {
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+  .btn-sm { padding: 4px 8px; font-size: 12px; }
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: #fff; color: var(--text);
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge {
+    display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 600;
+    background: var(--primary-soft); color: var(--primary);
+  }
+  .check-inline {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text);
+    white-space: nowrap; cursor: pointer;
+  }
+  .check-inline input { width: auto; margin: 0; }
+  /* Bottom Nav */
+  nav.bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: flex; height: 60px; padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.bottom-nav button {
+    flex: 1; border: none; background: none; color: var(--muted); font-size: 11px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; cursor: pointer;
+  }
+  nav.bottom-nav button.active { color: var(--primary); font-weight: 700; }
+  /* Journal Entry Lines */
+  .entry-line {
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: #fafbfd;
+  }
+  .select-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  @media (max-width: 480px) {
+    .select-3 { grid-template-columns: 1fr; }
+  }
+  /* Journal List Left/Right & Grouping */
+  .month-group-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 12px; background: #1e293b; color: #fff; border-radius: 10px;
+    font-size: 13px; font-weight: 700; margin: 14px 0 8px;
+  }
+  .day-group-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 10px; background: #e2e8f0; color: #1e293b; border-radius: 8px;
+    font-size: 12px; font-weight: 700; margin: 8px 0 6px;
+  }
+  .tx-card {
+    border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: #fff;
+  }
+  .tx-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap; }
+  .tx-lr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px dashed var(--border); padding-top: 6px; }
+  .tx-col-title { font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+  .tx-item { display: flex; justify-content: space-between; font-size: 12px; gap: 4px; padding: 1px 0; }
+  /* Reports */
+  .report-grid.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .report-grid.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .rpt-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #fff; min-width: 0; }
+  .rpt-box h3 { margin: 0 0 8px; font-size: 13px; border-bottom: 1px solid var(--border); padding-bottom: 4px; display: flex; justify-content: space-between; gap: 6px; }
+  .rpt-major {
+    display: flex; justify-content: space-between; padding: 6px 4px; font-weight: 600; font-size: 13px;
+    border-bottom: 1px solid #f1f5f9; cursor: pointer; align-items: center; gap: 6px;
+  }
+  .rpt-major:hover { background: var(--primary-soft); }
+  .rpt-sub {
+    display: flex; justify-content: space-between; padding: 4px 4px 4px 18px; font-size: 12px;
+    color: #334155; cursor: pointer; border-bottom: 1px solid #f8fafc; gap: 6px;
+  }
+  .rpt-sub:hover { background: #f1f5f9; }
+  /* Card Settlement Banner */
+  .card-summary-banner {
+    border: 1px solid #bfdbfe; background: var(--primary-soft); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px;
+  }
+  /* Modal & Calculator */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 12px;
+  }
+  .modal {
+    background: #fff; border-radius: 14px; width: 100%; max-width: 480px; max-height: 85vh;
+    overflow-y: auto; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  }
+  .calc-display {
+    background: #0f172a; color: #f8fafc; padding: 12px; border-radius: 10px; text-align: right;
+    font-size: 22px; font-variant-numeric: tabular-nums; margin-bottom: 10px; min-height: 50px; word-break: break-all;
+  }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .calc-btn {
+    padding: 14px 8px; font-size: 17px; border-radius: 10px; border: 1px solid var(--border);
+    background: #f8fafc; cursor: pointer; font-weight: 600;
+  }
+  .calc-btn.op { background: #e0e7ff; color: #1d4ed8; }
+  .calc-btn.eq { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .calc-btn.warn { background: #fee2e2; color: #b91c1c; }
+  /* Master List */
+  .master-group { margin-bottom: 14px; }
+  .master-group-title { font-size: 13px; font-weight: 700; padding: 6px 8px; background: #e2e8f0; border-radius: 8px; margin-bottom: 6px; }
+  .master-major { border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin-bottom: 6px; background: #fff; }
+  .master-major-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .master-sub {
+    display: flex; justify-content: space-between; align-items: center; padding: 4px 6px;
+    border-top: 1px dashed #f1f5f9; font-size: 13px; gap: 6px; flex-wrap: wrap;
+  }
+  .toast {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 12px;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>複式簿記 家計簿 v3.0</h1>
+  <div class="header-actions">
+    <button class="btn btn-sm" onclick="exportJSON()">JSON保存</button>
+    <button class="btn btn-sm" onclick="document.getElementById('importFile').click()">JSON復元</button>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden" onchange="importJSON(event)">
+  </div>
+</header>
+
+<div class="container">
+  <!-- ダッシュボード -->
+  <section id="tab-dash" class="tab-view">
+    <div class="card">
+      <h2>
+        <span>サマリー</span>
+        <input type="month" id="dashMonth" style="width:auto;" onchange="syncMonth(this.value)">
+      </h2>
+      <div class="grid-2" id="dashSummary"></div>
+    </div>
+    <div class="card">
+      <h2>直近の仕訳</h2>
+      <div id="dashRecent"></div>
+    </div>
+  </section>
+
+  <!-- 仕訳入力 -->
+  <section id="tab-input" class="tab-view hidden">
+    <div class="card">
+      <h2>
+        <span id="formTitle">新規仕訳入力</span>
+        <button class="btn btn-sm hidden" id="cancelEditBtn" onclick="resetForm()">編集キャンセル</button>
+      </h2>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>日付</label>
+          <input type="date" id="txDate">
+        </div>
+        <div>
+          <label>時刻（並び順用）</label>
+          <input type="time" id="txTime">
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label>摘要・メモ</label>
+        <input type="text" id="txMemo" placeholder="例：スーパー、給与、カード引き落とし">
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div class="row" style="margin-bottom:6px;">
+          <strong style="font-size:13px;">借方（Debit）</strong>
+          <button class="btn btn-sm" style="flex:0 0 auto;" onclick="addEntryLine('debit')">＋ 行追加</button>
+        </div>
+        <div id="debitLines"></div>
+        <div class="muted num">借方合計: <strong id="debitTotal">¥0</strong></div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <div class="row" style="margin-bottom:6px;">
+          <strong style="font-size:13px;">貸方（Credit）</strong>
+          <button class="btn btn-sm" style="flex:0 0 auto;" onclick="addEntryLine('credit')">＋ 行追加</button>
+        </div>
+        <div id="creditLines"></div>
+        <div class="muted num">貸方合計: <strong id="creditTotal">¥0</strong></div>
+      </div>
+
+      <div class="row">
+        <button class="btn btn-primary" onclick="saveTx()">仕訳を保存</button>
+        <button class="btn" onclick="resetForm()">クリア</button>
+      </div>
+      <div id="balanceAlert" class="muted" style="margin-top:6px;"></div>
+    </div>
+  </section>
+
+  <!-- BS / PL / CF -->
+  <section id="tab-reports" class="tab-view hidden">
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap;">
+        <input type="month" id="reportMonth" style="flex:1; min-width:140px;" onchange="syncMonth(this.value)">
+        <button type="button" class="btn btn-sm" id="layoutToggleBtn" onclick="toggleReportLayout()" style="flex:0 0 auto;">表示切替: 左右分割</button>
+        <button type="button" class="btn btn-sm" onclick="toggleAllExpand()" style="flex:0 0 auto;">全展開/折畳</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>BS（貸借対照表 / 月末時点累計）</h2>
+      <div id="bsContainer" class="report-grid split"></div>
+    </div>
+
+    <div class="card">
+      <h2>PL（損益計算書 / 対象月）</h2>
+      <div id="plContainer" class="report-grid split"></div>
+    </div>
+
+    <div class="card">
+      <h2>CF（キャッシュフロー簡易集計 / 対象月）</h2>
+      <div id="cfContainer"></div>
+    </div>
+  </section>
+
+  <!-- 仕訳一覧 -->
+  <section id="tab-list" class="tab-view hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <input type="month" id="listMonth" onchange="syncMonth(this.value)">
+        <label class="check-inline" style="flex:0 0 auto;">
+          <input type="checkbox" id="listAllPeriods" onchange="renderList()">
+          全期間
+        </label>
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>大区分（任意）</label>
+          <select id="listMajorFilter" onchange="onListMajorChange()"></select>
+        </div>
+        <div>
+          <label>中区分（任意・大区分選択時のみ有効）</label>
+          <select id="listSubFilter" onchange="renderList()"></select>
+        </div>
+      </div>
+      <div style="margin-bottom:6px;">
+        <label>摘要（手入力）</label>
+        <input type="text" id="listMemoSearch" placeholder="キーワードを入力" oninput="renderList()">
+      </div>
+      <div class="muted" id="listCount"></div>
+    </div>
+    <div id="txListContainer"></div>
+  </section>
+
+  <!-- 科目 / マスタ管理 -->
+  <section id="tab-master" class="tab-view hidden">
+    <div class="card">
+      <h2>大区分・中区分の追加</h2>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <label>全体区分</label>
+          <select id="newAccType" onchange="updateNewMajorSelect()">
+            <option value="asset">資産</option>
+            <option value="liability">負債</option>
+            <option value="equity">純資産</option>
+            <option value="revenue">収益</option>
+            <option value="expense">費用</option>
+          </select>
+        </div>
+        <div>
+          <label>新規大区分名（任意）</label>
+          <div class="row">
+            <input type="text" id="newMajorName" placeholder="例：外食費">
+            <label class="check-inline" style="flex:0 0 auto;">
+              <input type="checkbox" id="newMajorIsCash">
+              CF対象
+            </label>
+            <button class="btn btn-sm" style="flex:0 0 auto;" onclick="addMajor()">追加</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>追加先の大区分</label>
+          <select id="newSubMajorId"></select>
+        </div>
+        <div>
+          <label>新規中区分名</label>
+          <div class="row">
+            <input type="text" id="newSubName" placeholder="例：コンビニ">
+            <button class="btn btn-sm btn-primary" style="flex:0 0 auto;" onclick="addSub()">追加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>勘定科目一覧（区分順・並び替え・編集・削除/組み換え）</h2>
+      <div id="masterContainer"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 下部ナビ -->
+<nav class="bottom-nav">
+  <button class="active" data-tab="dash" onclick="switchTab('dash')"><span>ダッシュ</span></button>
+  <button data-tab="input" onclick="switchTab('input')"><span>仕訳入力</span></button>
+  <button data-tab="reports" onclick="switchTab('reports')"><span>BS/PL/CF</span></button>
+  <button data-tab="list" onclick="switchTab('list')"><span>仕訳一覧</span></button>
+  <button data-tab="master" onclick="switchTab('master')"><span>科目/管理</span></button>
+</nav>
+
+<!-- 科目編集モーダル -->
+<div id="editMasterModal" class="modal-bg hidden" onclick="if(event.target===this) closeEditMasterModal()">
+  <div class="modal">
+    <h2 style="margin:0 0 10px; font-size:15px;" id="editMasterTitle">科目編集</h2>
+    <div style="margin-bottom:10px;">
+      <label>名称</label>
+      <input type="text" id="editMasterName">
+    </div>
+    <div id="editMajorExtra" class="hidden" style="margin-bottom:12px;">
+      <label class="check-inline">
+        <input type="checkbox" id="editMajorIsCash">
+        CF対象（現金・預金として集計）
+      </label>
+    </div>
+    <div id="editSubExtra" class="hidden" style="margin-bottom:12px;">
+      <label>所属する大区分</label>
+      <select id="editSubMajorSelect" onchange="toggleCardSettingsVisibility()"></select>
+      <div id="cardSettingsBox" class="hidden" style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border);">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div>
+            <label>締め日</label>
+            <select id="editCardClosingDay"></select>
+          </div>
+          <div>
+            <label>支払日</label>
+            <select id="editCardPayDay"></select>
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label>支払月区分</label>
+          <select id="editCardPayOffset">
+            <option value="2">翌々月払い</option>
+            <option value="1">翌月払い</option>
+            <option value="0">当月払い</option>
+          </select>
+        </div>
+        <div>
+          <label>引き落とし口座（任意）</label>
+          <select id="editCardPaySubId"></select>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="closeEditMasterModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveMasterEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 決済仕訳 確認モーダル -->
+<div id="settleModal" class="modal-bg hidden" onclick="if(event.target===this) closeSettleModal()">
+  <div class="modal">
+    <h2 style="margin:0 0 10px; font-size:15px;">決済仕訳の確認</h2>
+    <div class="muted" id="settleCardInfo" style="margin-bottom:10px;"></div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div>
+        <label>決済日</label>
+        <input type="date" id="settleDate">
+      </div>
+      <div>
+        <label>決済金額（円）</label>
+        <input type="number" id="settleAmount" inputmode="numeric">
+      </div>
+    </div>
+    <div style="margin-bottom:8px;">
+      <label>借方（クレジットカード負債の減少）</label>
+      <select id="settleDebitSubId"></select>
+    </div>
+    <div style="margin-bottom:8px;">
+      <label>貸方（引き落とし口座）</label>
+      <select id="settleCreditSubId"></select>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label>摘要</label>
+      <input type="text" id="settleMemo">
+    </div>
+    <div class="row">
+      <button class="btn" onclick="closeSettleModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="confirmSettleTx()">この内容で仕訳登録</button>
+    </div>
+  </div>
+</div>
+
+<!-- 電卓モーダル -->
+<div id="calcModal" class="modal-bg hidden" onclick="if(event.target===this) closeCalc()">
+  <div class="modal">
+    <h2 style="margin:0 0 8px; font-size:15px;">電卓</h2>
+    <div class="calc-display" id="calcDisplay">0</div>
+    <div class="calc-grid">
+      <button class="calc-btn warn" onclick="calcClear()">C</button>
+      <button class="calc-btn warn" onclick="calcBackspace()">⌫</button>
+      <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+      <button class="calc-btn op" onclick="calcInput('*')">×</button>
+
+      <button class="calc-btn" onclick="calcInput('7')">7</button>
+      <button class="calc-btn" onclick="calcInput('8')">8</button>
+      <button class="calc-btn" onclick="calcInput('9')">9</button>
+      <button class="calc-btn op" onclick="calcInput('-')">−</button>
+
+      <button class="calc-btn" onclick="calcInput('4')">4</button>
+      <button class="calc-btn" onclick="calcInput('5')">5</button>
+      <button class="calc-btn" onclick="calcInput('6')">6</button>
+      <button class="calc-btn op" onclick="calcInput('+')">＋</button>
+
+      <button class="calc-btn" onclick="calcInput('1')">1</button>
+      <button class="calc-btn" onclick="calcInput('2')">2</button>
+      <button class="calc-btn" onclick="calcInput('3')">3</button>
+      <button class="calc-btn eq" onclick="calcEval()" style="grid-row: span 2;">＝</button>
+
+      <button class="calc-btn" onclick="calcInput('0')">0</button>
+      <button class="calc-btn" onclick="calcInput('00')">00</button>
+      <button class="calc-btn" onclick="calcInput('.')">.</button>
+    </div>
+    <div class="row" style="margin-top:10px;">
+      <button class="btn" onclick="closeCalc()">閉じる</button>
+      <button class="btn btn-primary" onclick="applyCalc()">金額に反映</button>
+    </div>
+  </div>
+</div>
+
+<!-- 科目削除・組み換えモーダル -->
+<div id="remapModal" class="modal-bg hidden" onclick="if(event.target===this) closeRemapModal()">
+  <div class="modal">
+    <h2 style="margin:0 0 8px; font-size:15px;">科目の削除と組み換え</h2>
+    <p id="remapInfo" style="font-size:13px; margin:0 0 10px;"></p>
+    <div style="margin-bottom:12px;">
+      <label>振替先（組み換え先の中区分）</label>
+      <select id="remapTargetSelect"></select>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="closeRemapModal()">キャンセル</button>
+      <button class="btn btn-danger" onclick="confirmRemapDelete()">組み換えて削除</button>
+    </div>
+  </div>
+</div>
+
+<!-- ドリルダウン仕訳一覧モーダル -->
+<div id="drillModal" class="modal-bg hidden" onclick="if(event.target===this) closeDrillModal()">
+  <div class="modal" style="max-width:600px;">
+    <h2 style="margin:0 0 8px; font-size:15px; display:flex; justify-content:space-between; align-items:center;">
+      <span id="drillTitle">該当仕訳一覧</span>
+      <button class="btn btn-sm" onclick="closeDrillModal()">閉じる</button>
+    </h2>
+    <div id="drillExtra"></div>
+    <div id="drillList"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const STORAGE_KEY = 'kakeibo_v3_data';
+const TYPE_ORDER = ['asset', 'liability', 'equity', 'revenue', 'expense'];
+const TYPE_LABELS = {
+  asset: '資産', liability: '負債', equity: '純資産', revenue: '収益', expense: '費用'
+};
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const END_OF_MONTH = 99;
+
+function defaultData() {
+  return {
+    version: '3.0',
+    settings: { reportLayout: 'split' },
+    majors: [
+      { id: 'm-cash', type: 'asset', name: '現金・預金', order: 1, isCash: true, archived: false },
+      { id: 'm-invest', type: 'asset', name: '投資・その他資産', order: 2, isCash: false, archived: false },
+      { id: 'm-card', type: 'liability', name: 'クレジットカード', order: 1, isCash: false, archived: false },
+      { id: 'm-eq', type: 'equity', name: '元入金', order: 1, isCash: false, archived: false },
+      { id: 'm-income', type: 'revenue', name: '給与・収入', order: 1, isCash: false, archived: false },
+      { id: 'm-food', type: 'expense', name: '食費', order: 1, isCash: false, archived: false },
+      { id: 'm-home', type: 'expense', name: '住居・光熱', order: 2, isCash: false, archived: false },
+      { id: 'm-other', type: 'expense', name: '日用品・その他', order: 3, isCash: false, archived: false }
+    ],
+    subs: [
+      { id: 's-wallet', majorId: 'm-cash', name: '財布（現金）', order: 1 },
+      { id: 's-bank', majorId: 'm-cash', name: 'メイン銀行', order: 2 },
+      { id: 's-nisa', majorId: 'm-invest', name: 'NISA・投資', order: 1 },
+      { id: 's-card-main', majorId: 'm-card', name: 'メインカード', order: 1, closingDay: END_OF_MONTH, payDay: 27, payMonthOffset: 1, paySubId: 's-bank' },
+      { id: 's-init', majorId: 'm-eq', name: '期首元入金', order: 1 },
+      { id: 's-salary', majorId: 'm-income', name: '給与収入', order: 1 },
+      { id: 's-grocery', majorId: 'm-food', name: '自炊・食材', order: 1 },
+      { id: 's-eating', majorId: 'm-food', name: '外食', order: 2 },
+      { id: 's-rent', majorId: 'm-home', name: '家賃', order: 1 },
+      { id: 's-daily', majorId: 'm-other', name: '日用品', order: 1 }
+    ],
+    txs: []
+  };
+}
+
+function normalizeBackup(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+
+  const majorsRaw = Array.isArray(src.majors) ? src.majors : null;
+  const subsRaw = Array.isArray(src.subs)
+    ? src.subs
+    : (Array.isArray(src.accounts) ? src.accounts : (Array.isArray(src.middles) ? src.middles : null));
+  const entriesRaw = Array.isArray(src.txs)
+    ? src.txs
+    : (Array.isArray(src.entries) ? src.entries : (Array.isArray(src.journals) ? src.journals : null));
+
+  if (!majorsRaw || !subsRaw || !entriesRaw) return null;
+
+  const majors = majorsRaw.map((m, i) => ({
+    id: String(m.id ?? `m_${i}`),
+    type: TYPE_ORDER.includes(m.type) ? m.type : 'expense',
+    name: String(m.name ?? ''),
+    order: Number.isFinite(Number(m.order)) ? Number(m.order) : i + 1,
+    isCash: m.isCash !== undefined ? Boolean(m.isCash) : (m.id === 'm-cash' || m.id === 'm_cash'),
+    archived: Boolean(m.archived)
+  }));
+
+  const majorIds = new Set(majors.map(m => m.id));
+  const fallbackMajorId = majors[0]?.id || 'm-other';
+
+  const subs = subsRaw.map((s, i) => {
+    const rawMajorId = String(s.majorId ?? s.major_id ?? s.parentId ?? fallbackMajorId);
+    const closingDay = s.closingDay === END_OF_MONTH || (Number(s.closingDay) >= 1 && Number(s.closingDay) <= 28)
+      ? Number(s.closingDay) : null;
+    const payDay = s.payDay === END_OF_MONTH || (Number(s.payDay) >= 1 && Number(s.payDay) <= 28)
+      ? Number(s.payDay) : null;
+    const offset = Number(s.payMonthOffset);
+    return {
+      id: String(s.id ?? `s_${i}`),
+      majorId: majorIds.has(rawMajorId) ? rawMajorId : fallbackMajorId,
+      name: String(s.name ?? ''),
+      order: Number.isFinite(Number(s.order)) ? Number(s.order) : i + 1,
+      closingDay,
+      payDay,
+      payMonthOffset: [0, 1, 2].includes(offset) ? offset : 1,
+      paySubId: s.paySubId ? String(s.paySubId) : ''
+    };
+  });
+
+  const mapLines = (lines) => (Array.isArray(lines) ? lines : [])
+    .map(l => ({
+      subId: String(l.subId ?? l.accountId ?? l.sub_id ?? ''),
+      amount: Math.round(Number(l.amount) || 0)
+    }))
+    .filter(l => l.subId && l.amount > 0);
+
+  const txs = entriesRaw.map((e, i) => ({
+    id: String(e.id ?? `tx_${i}`),
+    date: String(e.date ?? '').slice(0, 10),
+    time: String(e.time ?? '00:00'),
+    memo: String(e.memo ?? ''),
+    debits: mapLines(e.debits),
+    credits: mapLines(e.credits)
+  }));
+
+  return {
+    version: '3.0',
+    settings: {
+      reportLayout: src.settings?.reportLayout === 'stack' ? 'stack' : 'split'
+    },
+    majors,
+    subs,
+    txs
+  };
+}
+
+let state = loadState();
+let editingTxId = null;
+let currentMonth = new Date().toISOString().slice(0, 7);
+let expandedMajors = new Set();
+let allExpanded = false;
+let calcTargetInput = null;
+let calcExpr = '0';
+let remapSourceSubId = null;
+let editMasterTarget = null;
+let settleTargetSubId = null;
+
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+function fmtYen(n) {
+  const v = Math.round(Number(n) || 0);
+  return '¥' + v.toLocaleString('ja-JP');
+}
+
+function fmtDaySetting(d) {
+  if (!d) return '未設定';
+  return d === END_OF_MONTH ? '月末日' : `${d}日`;
+}
+
+function fmtPayOffset(offset) {
+  const v = Number(offset);
+  if (v === 0) return '当月';
+  if (v === 2) return '翌々月';
+  return '翌月';
+}
+
+function normText(s) {
+  return String(s ?? '').normalize('NFKC').trim().toLowerCase();
+}
+
+function formatDayLabel(dateStr) {
+  const parts = String(dateStr || '').split('-');
+  if (parts.length !== 3) return dateStr || '日付なし';
+  const y = Number(parts[0]), m = Number(parts[1]), d = Number(parts[2]);
+  const dt = new Date(y, m - 1, d);
+  const w = Number.isNaN(dt.getTime()) ? '' : `（${WEEKDAYS[dt.getDay()]}）`;
+  return `${m}/${d}${w}`;
+}
+
+function formatMonthLabel(ym) {
+  const parts = String(ym || '').split('-');
+  if (parts.length !== 2) return ym || '月なし';
+  return `${parts[0]}年${Number(parts[1])}月`;
+}
+
+function uid(prefix) {
+  return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultData();
+    const parsed = JSON.parse(raw);
+    return normalizeBackup(parsed) || defaultData();
+  } catch (e) {
+    return defaultData();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getSortedMajors(type = null) {
+  return state.majors
+    .filter(m => !type || m.type === type)
+    .slice()
+    .sort((a, b) => {
+      const ta = TYPE_ORDER.indexOf(a.type), tb = TYPE_ORDER.indexOf(b.type);
+      if (ta !== tb) return ta - tb;
+      return (a.order || 0) - (b.order || 0);
+    });
+}
+
+function getSortedSubs(majorId) {
+  return state.subs
+    .filter(s => s.majorId === majorId)
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+function getSubById(id) {
+  return state.subs.find(s => s.id === id);
+}
+
+function getMajorById(id) {
+  return state.majors.find(m => m.id === id);
+}
+
+function isCreditCardSub(sub) {
+  if (!sub) return false;
+  const m = getMajorById(sub.majorId);
+  if (!m || m.type !== 'liability') return false;
+  return m.id === 'm-card' || m.name.includes('カード') || Boolean(sub.closingDay || sub.payDay);
+}
+
+function getSubShortLabel(subId) {
+  const s = getSubById(subId);
+  if (!s) return '(不明)';
+  const m = getMajorById(s.majorId);
+  return m ? `${m.name}-${s.name}` : s.name;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + tab).classList.remove('hidden');
+  document.querySelectorAll('nav.bottom-nav button').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  if (tab === 'dash') renderDash();
+  if (tab === 'reports') renderReports();
+  if (tab === 'list') renderList();
+  if (tab === 'master') renderMaster();
+}
+
+function syncMonth(val) {
+  if (!val) return;
+  currentMonth = val;
+  document.getElementById('dashMonth').value = val;
+  document.getElementById('reportMonth').value = val;
+  document.getElementById('listMonth').value = val;
+  renderDash();
+  renderReports();
+  renderList();
+}
+
+/* --- 仕訳入力 --- */
+function resetForm() {
+  editingTxId = null;
+  document.getElementById('formTitle').textContent = '新規仕訳入力';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+  const now = new Date();
+  document.getElementById('txDate').value = now.toISOString().slice(0, 10);
+  document.getElementById('txTime').value = now.toTimeString().slice(0, 5);
+  document.getElementById('txMemo').value = '';
+  document.getElementById('debitLines').innerHTML = '';
+  document.getElementById('creditLines').innerHTML = '';
+  addEntryLine('debit', { type: 'expense' });
+  addEntryLine('credit', { type: 'asset' });
+  updateTotals();
+}
+
+function addEntryLine(side, data = {}) {
+  const container = document.getElementById(side + 'Lines');
+  const div = document.createElement('div');
+  div.className = 'entry-line';
+
+  const initialSub = data.subId ? getSubById(data.subId) : null;
+  const initialMajor = initialSub ? getMajorById(initialSub.majorId) : null;
+  const selectedType = data.type || (initialMajor ? initialMajor.type : (side === 'debit' ? 'expense' : 'asset'));
+
+  div.innerHTML = `
+    <div class="select-3">
+      <select class="sel-type" onchange="onTypeChange(this)">
+        ${TYPE_ORDER.map(t => `<option value="${t}" ${t === selectedType ? 'selected' : ''}>${TYPE_LABELS[t]}</option>`).join('')}
+      </select>
+      <select class="sel-major" onchange="onMajorChange(this)"></select>
+      <select class="sel-sub"></select>
+    </div>
+    <div class="row">
+      <input type="number" class="inp-amt" inputmode="numeric" placeholder="金額" value="${data.amount ?? ''}" oninput="updateTotals()">
+      <button type="button" class="btn btn-sm" style="flex:0 0 auto;" onclick="openCalc(this.previousElementSibling)">電卓</button>
+      <button type="button" class="btn btn-sm btn-danger" style="flex:0 0 auto;" onclick="this.closest('.entry-line').remove(); updateTotals();">×</button>
+    </div>
+  `;
+  container.appendChild(div);
+  populateMajorOptions(div, selectedType, initialMajor ? initialMajor.id : null, initialSub ? initialSub.id : null);
+}
+
+function populateMajorOptions(lineEl, type, selectedMajorId = null, selectedSubId = null) {
+  const majorSel = lineEl.querySelector('.sel-major');
+  const majors = getSortedMajors(type);
+  majorSel.innerHTML = majors.map(m => `<option value="${m.id}" ${m.id === selectedMajorId ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
+  const activeMajorId = majorSel.value || (majors[0] ? majors[0].id : '');
+  populateSubOptions(lineEl, activeMajorId, selectedSubId);
+}
+
+function populateSubOptions(lineEl, majorId, selectedSubId = null) {
+  const subSel = lineEl.querySelector('.sel-sub');
+  const subs = getSortedSubs(majorId);
+  subSel.innerHTML = subs.map(s => `<option value="${s.id}" ${s.id === selectedSubId ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+}
+
+function onTypeChange(sel) {
+  populateMajorOptions(sel.closest('.entry-line'), sel.value);
+}
+
+function onMajorChange(sel) {
+  populateSubOptions(sel.closest('.entry-line'), sel.value);
+}
+
+function readLines(side) {
+  const lines = [];
+  document.querySelectorAll(`#${side}Lines .entry-line`).forEach(el => {
+    const subId = el.querySelector('.sel-sub').value;
+    const raw = el.querySelector('.inp-amt').value;
+    const amount = Math.round(Number(raw) || 0);
+    if (!subId) return;
+    lines.push({ subId, amount: Math.max(0, amount), el });
+  });
+  return lines;
+}
+
+function updateTotals() {
+  const dLines = readLines('debit');
+  const cLines = readLines('credit');
+  const dSum = dLines.reduce((s, x) => s + x.amount, 0);
+  const cSum = cLines.reduce((s, x) => s + x.amount, 0);
+  document.getElementById('debitTotal').textContent = fmtYen(dSum);
+  document.getElementById('creditTotal').textContent = fmtYen(cSum);
+
+  const alertEl = document.getElementById('balanceAlert');
+  if (dSum === 0 && cSum === 0) {
+    alertEl.style.color = 'var(--muted)';
+    alertEl.textContent = '';
+  } else if (dSum > 0 && cSum === 0) {
+    const zeroCount = cLines.filter(x => x.amount === 0).length;
+    alertEl.style.color = 'var(--primary)';
+    alertEl.textContent = zeroCount === 1
+      ? `保存時に貸方へ ${fmtYen(dSum)} を自動補完します`
+      : '貸方の金額が未入力です（補完対象の行を1行にしてください）';
+  } else if (cSum > 0 && dSum === 0) {
+    const zeroCount = dLines.filter(x => x.amount === 0).length;
+    alertEl.style.color = 'var(--primary)';
+    alertEl.textContent = zeroCount === 1
+      ? `保存時に借方へ ${fmtYen(cSum)} を自動補完します`
+      : '借方の金額が未入力です（補完対象の行を1行にしてください）';
+  } else if (dSum !== cSum) {
+    alertEl.style.color = 'var(--danger)';
+    alertEl.textContent = `貸借差額があります（差額: ${fmtYen(Math.abs(dSum - cSum))}）`;
+  } else {
+    alertEl.style.color = 'var(--muted)';
+    alertEl.textContent = '';
+  }
+}
+
+function saveTx() {
+  const date = document.getElementById('txDate').value;
+  const time = document.getElementById('txTime').value || '00:00';
+  const memo = document.getElementById('txMemo').value.trim();
+  const dLines = readLines('debit');
+  const cLines = readLines('credit');
+
+  if (!date) return toast('日付を入力してください');
+  if (!dLines.length || !cLines.length) return toast('借方・貸方の行を追加してください');
+
+  let dSum = dLines.reduce((s, x) => s + x.amount, 0);
+  let cSum = cLines.reduce((s, x) => s + x.amount, 0);
+  let autoMsg = '';
+
+  if (dSum === 0 && cSum === 0) return toast('金額を入力してください');
+
+  if (dSum > 0 && cSum === 0) {
+    const zeroLines = cLines.filter(x => x.amount === 0);
+    if (zeroLines.length === 1) {
+      zeroLines[0].amount = dSum;
+      zeroLines[0].el.querySelector('.inp-amt').value = dSum;
+      cSum = dSum;
+      autoMsg = `（貸方を ${fmtYen(dSum)} で自動補完）`;
+    } else {
+      return toast('貸方に金額を入力してください（複数行あるため自動補完できません）');
+    }
+  } else if (cSum > 0 && dSum === 0) {
+    const zeroLines = dLines.filter(x => x.amount === 0);
+    if (zeroLines.length === 1) {
+      zeroLines[0].amount = cSum;
+      zeroLines[0].el.querySelector('.inp-amt').value = cSum;
+      dSum = cSum;
+      autoMsg = `（借方を ${fmtYen(cSum)} で自動補完）`;
+    } else {
+      return toast('借方に金額を入力してください（複数行あるため自動補完できません）');
+    }
+  }
+
+  if (dSum !== cSum) {
+    alert(`貸借金額が一致していません（借方: ${fmtYen(dSum)} / 貸方: ${fmtYen(cSum)} / 差額: ${fmtYen(Math.abs(dSum - cSum))}）`);
+    return;
+  }
+
+  const debits = dLines.filter(x => x.amount > 0).map(x => ({ subId: x.subId, amount: x.amount }));
+  const credits = cLines.filter(x => x.amount > 0).map(x => ({ subId: x.subId, amount: x.amount }));
+
+  if (editingTxId) {
+    const idx = state.txs.findIndex(t => t.id === editingTxId);
+    if (idx >= 0) state.txs[idx] = { id: editingTxId, date, time, memo, debits, credits };
+    toast(`仕訳を更新しました${autoMsg}`);
+  } else {
+    state.txs.push({ id: uid('tx'), date, time, memo, debits, credits });
+    toast(`仕訳を登録しました${autoMsg}`);
+  }
+  saveState();
+  resetForm();
+  renderDash();
+  renderReports();
+  renderList();
+}
+
+function editTx(id) {
+  const tx = state.txs.find(t => t.id === id);
+  if (!tx) return;
+  editingTxId = tx.id;
+  switchTab('input');
+  document.getElementById('formTitle').textContent = '仕訳を編集';
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+  document.getElementById('txDate').value = tx.date;
+  document.getElementById('txTime').value = tx.time || '00:00';
+  document.getElementById('txMemo').value = tx.memo || '';
+  document.getElementById('debitLines').innerHTML = '';
+  document.getElementById('creditLines').innerHTML = '';
+  tx.debits.forEach(d => addEntryLine('debit', d));
+  tx.credits.forEach(c => addEntryLine('credit', c));
+  updateTotals();
+}
+
+function deleteTx(id) {
+  if (!confirm('この仕訳を削除しますか？')) return;
+  state.txs = state.txs.filter(t => t.id !== id);
+  saveState();
+  toast('仕訳を削除しました');
+  renderDash();
+  renderReports();
+  renderList();
+}
+
+/* --- 電卓 --- */
+function openCalc(inputEl) {
+  calcTargetInput = inputEl;
+  calcExpr = inputEl.value ? String(inputEl.value) : '0';
+  document.getElementById('calcDisplay').textContent = calcExpr;
+  document.getElementById('calcModal').classList.remove('hidden');
+}
+function closeCalc() {
+  document.getElementById('calcModal').classList.add('hidden');
+  calcTargetInput = null;
+}
+function calcInput(ch) {
+  if (calcExpr === '0' && /[0-9]/.test(ch)) calcExpr = ch;
+  else if (calcExpr === '0' && ch === '00') calcExpr = '0';
+  else calcExpr += ch;
+  document.getElementById('calcDisplay').textContent = calcExpr;
+}
+function calcClear() {
+  calcExpr = '0';
+  document.getElementById('calcDisplay').textContent = calcExpr;
+}
+function calcBackspace() {
+  calcExpr = calcExpr.length > 1 ? calcExpr.slice(0, -1) : '0';
+  document.getElementById('calcDisplay').textContent = calcExpr;
+}
+function calcEval() {
+  try {
+    if (!/^[0-9+\-*/.\s]+$/.test(calcExpr)) return;
+    const res = Function('"use strict";return (' + calcExpr + ')')();
+    if (Number.isFinite(res)) {
+      calcExpr = String(Math.round(res * 100) / 100);
+      document.getElementById('calcDisplay').textContent = calcExpr;
+    }
+  } catch (e) {}
+}
+function applyCalc() {
+  calcEval();
+  if (calcTargetInput) {
+    calcTargetInput.value = Math.round(Number(calcExpr) || 0);
+    updateTotals();
+  }
+  closeCalc();
+}
+
+/* --- 集計ロジック --- */
+function sortTxsDesc(txs) {
+  return txs.slice().sort((a, b) => {
+    const ka = (a.date || '') + ' ' + (a.time || '00:00');
+    const kb = (b.date || '') + ' ' + (b.time || '00:00');
+    return kb.localeCompare(ka);
+  });
+}
+
+function calcSubBalances(filterFn) {
+  const balances = {};
+  state.subs.forEach(s => balances[s.id] = 0);
+  state.txs.filter(filterFn).forEach(tx => {
+    tx.debits.forEach(d => {
+      const sub = getSubById(d.subId);
+      const major = sub ? getMajorById(sub.majorId) : null;
+      if (!major) return;
+      const sign = (major.type === 'asset' || major.type === 'expense') ? 1 : -1;
+      balances[d.subId] = (balances[d.subId] || 0) + d.amount * sign;
+    });
+    tx.credits.forEach(c => {
+      const sub = getSubById(c.subId);
+      const major = sub ? getMajorById(sub.majorId) : null;
+      if (!major) return;
+      const sign = (major.type === 'asset' || major.type === 'expense') ? -1 : 1;
+      balances[c.subId] = (balances[c.subId] || 0) + c.amount * sign;
+    });
+  });
+  return balances;
+}
+
+/* --- ダッシュボード --- */
+function renderDash() {
+  const bsBal = calcSubBalances(tx => (tx.date || '').slice(0, 7) <= currentMonth);
+  const plBal = calcSubBalances(tx => (tx.date || '').slice(0, 7) === currentMonth);
+  const sumType = (bal, type) => state.subs.reduce((s, sub) => {
+    const m = getMajorById(sub.majorId);
+    return (m && m.type === type) ? s + (bal[sub.id] || 0) : s;
+  }, 0);
+  const assets = sumType(bsBal, 'asset');
+  const liabs = sumType(bsBal, 'liability');
+  const rev = sumType(plBal, 'revenue');
+  const exp = sumType(plBal, 'expense');
+
+  document.getElementById('dashSummary').innerHTML = `
+    <div class="rpt-box"><div class="muted">総資産（累計）</div><strong style="font-size:16px;">${fmtYen(assets)}</strong></div>
+    <div class="rpt-box"><div class="muted">純資産（資産−負債）</div><strong style="font-size:16px;">${fmtYen(assets - liabs)}</strong></div>
+    <div class="rpt-box"><div class="muted">当月 収入</div><strong style="font-size:16px; color:var(--primary);">${fmtYen(rev)}</strong></div>
+    <div class="rpt-box"><div class="muted">当月 支出</div><strong style="font-size:16px; color:var(--danger);">${fmtYen(exp)}</strong></div>
+  `;
+
+  const recent = sortTxsDesc(state.txs).slice(0, 5);
+  document.getElementById('dashRecent').innerHTML = recent.length
+    ? recent.map(tx => renderTxCard(tx)).join('')
+    : '<div class="muted">まだ仕訳がありません。「仕訳入力」から追加するか「JSON復元」してください。</div>';
+}
+
+/* --- 仕訳一覧 --- */
+function renderTxCard(tx) {
+  const debitsHtml = tx.debits.map(d =>
+    `<div class="tx-item"><span>${esc(getSubShortLabel(d.subId))}</span><span class="num">${fmtYen(d.amount)}</span></div>`
+  ).join('');
+  const creditsHtml = tx.credits.map(c =>
+    `<div class="tx-item"><span>${esc(getSubShortLabel(c.subId))}</span><span class="num">${fmtYen(c.amount)}</span></div>`
+  ).join('');
+  return `
+    <div class="tx-card">
+      <div class="tx-header">
+        <div>
+          <span class="badge">${esc(tx.date)} ${esc(tx.time || '00:00')}</span>
+          <strong style="margin-left:6px;">${esc(tx.memo || '（摘要なし）')}</strong>
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button class="btn btn-sm" onclick="editTx('${tx.id}')">編集</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteTx('${tx.id}')">削除</button>
+        </div>
+      </div>
+      <div class="tx-lr">
+        <div>
+          <div class="tx-col-title">借方（Debit）</div>
+          ${debitsHtml}
+        </div>
+        <div style="border-left:1px solid var(--border); padding-left:8px;">
+          <div class="tx-col-title">貸方（Credit）</div>
+          ${creditsHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function populateListMajorFilter() {
+  const sel = document.getElementById('listMajorFilter');
+  if (!sel) return;
+  const prev = sel.value;
+  let html = '<option value="">すべての大区分</option>';
+  TYPE_ORDER.forEach(type => {
+    getSortedMajors(type).forEach(m => {
+      html += `<option value="${m.id}">${esc(m.name)}（${TYPE_LABELS[type]}）</option>`;
+    });
+  });
+  sel.innerHTML = html;
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  populateListSubFilter();
+}
+
+function populateListSubFilter() {
+  const majorId = document.getElementById('listMajorFilter')?.value || '';
+  const subSel = document.getElementById('listSubFilter');
+  if (!subSel) return;
+  const prev = subSel.value;
+  if (!majorId) {
+    subSel.innerHTML = '<option value="">すべての中区分</option>';
+    subSel.disabled = true;
+    subSel.value = '';
+    return;
+  }
+  subSel.disabled = false;
+  const subs = getSortedSubs(majorId);
+  subSel.innerHTML = '<option value="">すべての中区分</option>' +
+    subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if ([...subSel.options].some(o => o.value === prev)) subSel.value = prev;
+}
+
+function onListMajorChange() {
+  populateListSubFilter();
+  renderList();
+}
+
+function calcTxAmountForList(tx, accSubIds, hasAccountFilter) {
+  if (!hasAccountFilter) {
+    const dSum = tx.debits.reduce((s, l) => s + l.amount, 0);
+    return dSum > 0 ? dSum : tx.credits.reduce((s, l) => s + l.amount, 0);
+  }
+  const dHit = tx.debits.filter(l => accSubIds.has(l.subId)).reduce((s, l) => s + l.amount, 0);
+  const cHit = tx.credits.filter(l => accSubIds.has(l.subId)).reduce((s, l) => s + l.amount, 0);
+  if (dHit > 0 && cHit > 0) return Math.max(dHit, cHit);
+  return dHit + cHit;
+}
+
+function renderList() {
+  populateListMajorFilter();
+  const majorId = document.getElementById('listMajorFilter')?.value || '';
+  const subId = document.getElementById('listSubFilter')?.value || '';
+  const memoQ = normText(document.getElementById('listMemoSearch')?.value);
+  const allPeriods = document.getElementById('listAllPeriods').checked;
+  const monthVal = document.getElementById('listMonth').value || currentMonth;
+  document.getElementById('listMonth').disabled = allPeriods;
+
+  let accSubIds = null;
+  let hasAccountFilter = false;
+  if (subId) {
+    accSubIds = new Set([subId]);
+    hasAccountFilter = true;
+  } else if (majorId) {
+    accSubIds = new Set(state.subs.filter(s => s.majorId === majorId).map(s => s.id));
+    hasAccountFilter = true;
+  }
+
+  let txs = sortTxsDesc(
+    state.txs.filter(tx => allPeriods || !monthVal || (tx.date || '').slice(0, 7) === monthVal)
+  );
+  if (hasAccountFilter) {
+    txs = txs.filter(tx => [...tx.debits, ...tx.credits].some(l => accSubIds.has(l.subId)));
+  }
+  if (memoQ) {
+    txs = txs.filter(tx => normText(tx.memo).includes(memoQ));
+  }
+
+  const scopeLabel = allPeriods ? '全期間' : (monthVal || '指定なし');
+  const sumRuleLabel = hasAccountFilter ? '該当科目明細の合算' : '仕訳合計の合算';
+  document.getElementById('listCount').textContent =
+    `対象: ${scopeLabel} / 表示: ${txs.length}件（全${state.txs.length}件） / 集計: ${sumRuleLabel}`;
+
+  if (!txs.length) {
+    document.getElementById('txListContainer').innerHTML =
+      '<div class="card muted">該当する仕訳がありません。別月や「全期間」、区分指定も確認してみてください。</div>';
+    return;
+  }
+
+  const monthMap = new Map();
+  txs.forEach(tx => {
+    const d = tx.date || '日付なし';
+    const ym = d.slice(0, 7);
+    if (!monthMap.has(ym)) monthMap.set(ym, new Map());
+    const dayMap = monthMap.get(ym);
+    if (!dayMap.has(d)) dayMap.set(d, []);
+    dayMap.get(d).push(tx);
+  });
+
+  let html = '';
+  monthMap.forEach((dayMap, ym) => {
+    let monthTotal = 0;
+    let daysHtml = '';
+    dayMap.forEach((dayTxs, dateStr) => {
+      const dayTotal = dayTxs.reduce((s, tx) => s + calcTxAmountForList(tx, accSubIds, hasAccountFilter), 0);
+      monthTotal += dayTotal;
+      daysHtml += `
+        <div class="day-group-header">
+          <span>${esc(formatDayLabel(dateStr))}</span>
+          <span class="num">日計: ${fmtYen(dayTotal)}</span>
+        </div>
+        ${dayTxs.map(renderTxCard).join('')}
+      `;
+    });
+    html += `
+      <div class="month-group-header">
+        <span>■ ${esc(formatMonthLabel(ym))}</span>
+        <span class="num">月計: ${fmtYen(monthTotal)}</span>
+      </div>
+      ${daysHtml}
+    `;
+  });
+
+  document.getElementById('txListContainer').innerHTML = html;
+}
+
+/* --- BS / PL / CF --- */
+function toggleReportLayout() {
+  state.settings.reportLayout = state.settings.reportLayout === 'stack' ? 'split' : 'stack';
+  saveState();
+  renderReports();
+  toast(state.settings.reportLayout === 'split' ? '左右分割に切り替えました' : '縦積みに切り替えました');
+}
+
+function toggleAllExpand() {
+  allExpanded = !allExpanded;
+  if (allExpanded) state.majors.forEach(m => expandedMajors.add(m.id));
+  else expandedMajors.clear();
+  renderReports();
+}
+
+function toggleMajorExpand(majorId) {
+  if (expandedMajors.has(majorId)) expandedMajors.delete(majorId);
+  else expandedMajors.add(majorId);
+  renderReports();
+}
+
+function renderReportBox(title, types, bal, scope) {
+  let total = 0;
+  let html = '';
+  types.forEach(type => {
+    getSortedMajors(type).forEach(m => {
+      const subs = getSortedSubs(m.id);
+      const mSum = subs.reduce((s, sub) => s + (bal[sub.id] || 0), 0);
+      total += mSum;
+      const isExp = expandedMajors.has(m.id);
+      const arrow = isExp ? '▼' : '▶';
+      html += `
+        <div class="rpt-major">
+          <span onclick="toggleMajorExpand('${m.id}')" style="flex:1;">${arrow} ${esc(m.name)}</span>
+          <span class="num" onclick="openDrill('major','${m.id}','${scope}')">${fmtYen(mSum)}</span>
+        </div>
+      `;
+      if (isExp) {
+        subs.forEach(sub => {
+          html += `
+            <div class="rpt-sub" onclick="openDrill('sub','${sub.id}','${scope}')">
+              <span>${esc(sub.name)}</span>
+              <span class="num">${fmtYen(bal[sub.id] || 0)}</span>
+            </div>
+          `;
+        });
+      }
+    });
+  });
+  return `<div class="rpt-box"><h3><span>${esc(title)}</span><span class="num">${fmtYen(total)}</span></h3>${html || '<div class="muted">データなし</div>'}</div>`;
+}
+
+function renderReports() {
+  const layout = state.settings.reportLayout === 'stack' ? 'stack' : 'split';
+  document.getElementById('layoutToggleBtn').textContent = `表示切替: ${layout === 'split' ? '左右分割' : '縦積み'}`;
+  const bsEl = document.getElementById('bsContainer');
+  const plEl = document.getElementById('plContainer');
+  bsEl.className = 'report-grid ' + layout;
+  plEl.className = 'report-grid ' + layout;
+
+  const bsBal = calcSubBalances(tx => (tx.date || '').slice(0, 7) <= currentMonth);
+  const plBal = calcSubBalances(tx => (tx.date || '').slice(0, 7) === currentMonth);
+
+  bsEl.innerHTML =
+    renderReportBox('資産', ['asset'], bsBal, 'bs') +
+    renderReportBox('負債・純資産', ['liability', 'equity'], bsBal, 'bs');
+
+  plEl.innerHTML =
+    renderReportBox('費用', ['expense'], plBal, 'pl') +
+    renderReportBox('収益', ['revenue'], plBal, 'pl');
+
+  const cashMajorIds = state.majors
+    .filter(m => m.isCash || m.id === 'm-cash' || m.id === 'm_cash')
+    .map(m => m.id);
+  const cashSubs = state.subs.filter(s => cashMajorIds.includes(s.majorId)).map(s => s.id);
+  let cfIn = 0, cfOut = 0;
+  state.txs.filter(tx => (tx.date || '').slice(0, 7) === currentMonth).forEach(tx => {
+    tx.debits.forEach(d => { if (cashSubs.includes(d.subId)) cfIn += d.amount; });
+    tx.credits.forEach(c => { if (cashSubs.includes(c.subId)) cfOut += c.amount; });
+  });
+  document.getElementById('cfContainer').innerHTML = `
+    <div class="grid-2">
+      <div class="rpt-box" style="cursor:pointer;" onclick="openDrill('cash','all','pl')">
+        <div class="muted">現金・預金 流入</div><strong style="color:var(--primary);">${fmtYen(cfIn)}</strong>
+      </div>
+      <div class="rpt-box" style="cursor:pointer;" onclick="openDrill('cash','all','pl')">
+        <div class="muted">現金・預金 流出</div><strong style="color:var(--danger);">${fmtYen(cfOut)}</strong>
+      </div>
+    </div>
+    <div class="muted num" style="margin-top:6px;">当月CFネット: <strong>${fmtYen(cfIn - cfOut)}</strong></div>
+  `;
+}
+
+/* --- クレジットカード締め日・決済予定計算 --- */
+function clampDayInMonth(year, month1to12, daySetting) {
+  const lastDay = new Date(year, month1to12, 0).getDate();
+  if (!daySetting || daySetting === END_OF_MONTH) return lastDay;
+  return Math.min(Number(daySetting), lastDay);
+}
+
+function toIsoDate(year, month1to12, day) {
+  const mm = String(month1to12).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
+function calcCardSettlementSummary(sub, refDateStr = null) {
+  const todayStr = refDateStr || new Date().toISOString().slice(0, 10);
+  const [ry, rm] = todayStr.split('-').map(Number);
+  const closingDay = sub.closingDay || END_OF_MONTH;
+
+  let closeY = ry, closeM = rm;
+  let closeD = clampDayInMonth(closeY, closeM, closingDay);
+  let closeDate = toIsoDate(closeY, closeM, closeD);
+  if (closeDate > todayStr) {
+    const prev = new Date(ry, rm - 2, 1);
+    closeY = prev.getFullYear();
+    closeM = prev.getMonth() + 1;
+    closeD = clampDayInMonth(closeY, closeM, closingDay);
+    closeDate = toIsoDate(closeY, closeM, closeD);
+  }
+
+  const prevCloseBase = new Date(closeY, closeM - 2, 1);
+  const prevCloseY = prevCloseBase.getFullYear();
+  const prevCloseM = prevCloseBase.getMonth() + 1;
+  const prevCloseD = clampDayInMonth(prevCloseY, prevCloseM, closingDay);
+  const prevCloseDate = toIsoDate(prevCloseY, prevCloseM, prevCloseD);
+
+  let scheduledCharge = 0;
+  let unbilledCharge = 0;
+  let paidSinceClose = 0;
+  let currentBalance = 0;
+
+  state.txs.forEach(tx => {
+    const d = tx.date || '';
+    const cAmt = tx.credits.filter(l => l.subId === sub.id).reduce((s, l) => s + l.amount, 0);
+    const dAmt = tx.debits.filter(l => l.subId === sub.id).reduce((s, l) => s + l.amount, 0);
+    currentBalance += cAmt - dAmt;
+
+    if (cAmt > 0) {
+      if (d > prevCloseDate && d <= closeDate) scheduledCharge += cAmt;
+      else if (d > closeDate) unbilledCharge += cAmt;
+    }
+    if (dAmt > 0 && d > prevCloseDate) {
+      paidSinceClose += dAmt;
+    }
+  });
+
+  const scheduledAmount = Math.max(0, Math.min(currentBalance, scheduledCharge - paidSinceClose));
+  const unbilledAmount = Math.max(0, unbilledCharge);
+
+  let payDateText = '未設定';
+  if (sub.payDay) {
+    const offset = [0, 1, 2].includes(Number(sub.payMonthOffset)) ? Number(sub.payMonthOffset) : 1;
+    const payBase = new Date(closeY, closeM - 1 + offset, 1);
+    const py = payBase.getFullYear();
+    const pm = payBase.getMonth() + 1;
+    const pd = clampDayInMonth(py, pm, sub.payDay);
+    payDateText = toIsoDate(py, pm, pd);
+  }
+
+  return {
+    currentBalance,
+    scheduledAmount,
+    unbilledAmount,
+    closeDate,
+    payDateText
+  };
+}
+
+function openDrill(kind, id, scope) {
+  let targetSubIds = [];
+  let title = '';
+  const extraEl = document.getElementById('drillExtra');
+  extraEl.innerHTML = '';
+
+  if (kind === 'cash') {
+    const cashMajorIds = state.majors
+      .filter(m => m.isCash || m.id === 'm-cash' || m.id === 'm_cash')
+      .map(m => m.id);
+    title = `現金・預金CF（${currentMonth}）`;
+    targetSubIds = state.subs.filter(s => cashMajorIds.includes(s.majorId)).map(s => s.id);
+  } else if (kind === 'major') {
+    const m = getMajorById(id);
+    title = (m ? m.name : '') + (scope === 'bs' ? '（月末累計）' : `（${currentMonth}）`);
+    targetSubIds = state.subs.filter(s => s.majorId === id).map(s => s.id);
+  } else {
+    const s = getSubById(id);
+    title = (s ? s.name : '') + (scope === 'bs' ? '（月末累計）' : `（${currentMonth}）`);
+    targetSubIds = [id];
+
+    if (s && isCreditCardSub(s)) {
+      const info = calcCardSettlementSummary(s);
+      extraEl.innerHTML = `
+        <div class="card-summary-banner">
+          <div class="muted" style="margin-bottom:6px;">
+            締日: <strong>${fmtDaySetting(s.closingDay)}</strong>（直近締 ${esc(info.closeDate)}） /
+            支払日: <strong>${fmtPayOffset(s.payMonthOffset)}${fmtDaySetting(s.payDay)}</strong>（予定 ${esc(info.payDateText)}）
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <div class="muted">決済予定金額</div>
+              <strong style="font-size:16px; color:var(--primary);">${fmtYen(info.scheduledAmount)}</strong>
+            </div>
+            <div>
+              <div class="muted">未決済金額</div>
+              <strong style="font-size:16px;">${fmtYen(info.unbilledAmount)}</strong>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-sm btn-primary" onclick="openSettleModal('${s.id}')">決済仕訳を作成（確認画面へ）</button>
+            <button type="button" class="btn btn-sm" onclick="closeDrillModal(); openEditSubModal('${s.id}')">締日・支払日を設定</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  const txs = sortTxsDesc(state.txs.filter(tx => {
+    const m = (tx.date || '').slice(0, 7);
+    const inPeriod = scope === 'bs' ? m <= currentMonth : m === currentMonth;
+    if (!inPeriod) return false;
+    return [...tx.debits, ...tx.credits].some(line => targetSubIds.includes(line.subId));
+  }));
+  document.getElementById('drillTitle').textContent = title + ` - ${txs.length}件`;
+  document.getElementById('drillList').innerHTML = txs.length
+    ? txs.map(renderTxCard).join('')
+    : '<div class="muted">該当する仕訳がありません。</div>';
+  document.getElementById('drillModal').classList.remove('hidden');
+}
+
+function closeDrillModal() {
+  document.getElementById('drillModal').classList.add('hidden');
+}
+
+/* --- 決済仕訳 確認モーダル --- */
+function openSettleModal(subId) {
+  const s = getSubById(subId);
+  if (!s) return;
+  settleTargetSubId = subId;
+  const info = calcCardSettlementSummary(s);
+
+  document.getElementById('settleCardInfo').textContent =
+    `${s.name}（現在残高: ${fmtYen(info.currentBalance)} / 決済予定: ${fmtYen(info.scheduledAmount)}）`;
+  document.getElementById('settleDate').value =
+    info.payDateText !== '未設定' ? info.payDateText : new Date().toISOString().slice(0, 10);
+  document.getElementById('settleAmount').value = info.scheduledAmount || info.currentBalance || 0;
+  document.getElementById('settleMemo').value = `${s.name} 決済`;
+
+  const cardSubs = state.subs.filter(x => isCreditCardSub(x));
+  document.getElementById('settleDebitSubId').innerHTML = cardSubs.map(x =>
+    `<option value="${x.id}" ${x.id === subId ? 'selected' : ''}>${esc(getSubShortLabel(x.id))}</option>`
+  ).join('');
+
+  const assetSubs = state.subs.filter(x => {
+    const m = getMajorById(x.majorId);
+    return m && m.type === 'asset';
+  });
+  const defaultPaySub = s.paySubId || assetSubs[0]?.id || '';
+  document.getElementById('settleCreditSubId').innerHTML = assetSubs.map(x =>
+    `<option value="${x.id}" ${x.id === defaultPaySub ? 'selected' : ''}>${esc(getSubShortLabel(x.id))}</option>`
+  ).join('');
+
+  document.getElementById('settleModal').classList.remove('hidden');
+}
+
+function closeSettleModal() {
+  document.getElementById('settleModal').classList.add('hidden');
+  settleTargetSubId = null;
+}
+
+function confirmSettleTx() {
+  const date = document.getElementById('settleDate').value;
+  const amount = Math.round(Number(document.getElementById('settleAmount').value) || 0);
+  const debitSubId = document.getElementById('settleDebitSubId').value;
+  const creditSubId = document.getElementById('settleCreditSubId').value;
+  const memo = document.getElementById('settleMemo').value.trim() || 'カード決済';
+
+  if (!date) return toast('決済日を入力してください');
+  if (amount <= 0) return toast('決済金額を0より大きくしてください');
+  if (!debitSubId || !creditSubId) return toast('借方・貸方の口座を選択してください');
+
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  state.txs.push({
+    id: uid('tx'),
+    date,
+    time: nowTime,
+    memo,
+    debits: [{ subId: debitSubId, amount }],
+    credits: [{ subId: creditSubId, amount }]
+  });
+  saveState();
+  closeSettleModal();
+  closeDrillModal();
+  renderDash();
+  renderReports();
+  renderList();
+  toast(`決済仕訳を登録しました（${fmtYen(amount)}）`);
+}
+
+/* --- 科目マスタ管理 --- */
+function populateDaySelectOptions(selectEl, selectedVal) {
+  let html = '<option value="">未設定</option>';
+  for (let d = 1; d <= 28; d++) {
+    html += `<option value="${d}" ${Number(selectedVal) === d ? 'selected' : ''}>${d}日</option>`;
+  }
+  html += `<option value="${END_OF_MONTH}" ${Number(selectedVal) === END_OF_MONTH ? 'selected' : ''}>月末日</option>`;
+  selectEl.innerHTML = html;
+}
+
+function updateNewMajorSelect() {
+  const type = document.getElementById('newAccType').value;
+  const sel = document.getElementById('newSubMajorId');
+  const majors = getSortedMajors(type);
+  sel.innerHTML = majors.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+}
+
+function addMajor() {
+  const type = document.getElementById('newAccType').value;
+  const name = document.getElementById('newMajorName').value.trim();
+  const isCash = document.getElementById('newMajorIsCash').checked;
+  if (!name) return toast('大区分名を入力してください');
+  const maxOrder = getSortedMajors(type).reduce((m, x) => Math.max(m, x.order || 0), 0);
+  state.majors.push({ id: uid('m'), type, name, order: maxOrder + 1, isCash, archived: false });
+  document.getElementById('newMajorName').value = '';
+  document.getElementById('newMajorIsCash').checked = false;
+  saveState();
+  updateNewMajorSelect();
+  renderMaster();
+  toast('大区分を追加しました');
+}
+
+function addSub() {
+  const majorId = document.getElementById('newSubMajorId').value;
+  const name = document.getElementById('newSubName').value.trim();
+  if (!majorId || !name) return toast('大区分と中区分名を入力してください');
+  const maxOrder = getSortedSubs(majorId).reduce((m, x) => Math.max(m, x.order || 0), 0);
+  state.subs.push({ id: uid('s'), majorId, name, order: maxOrder + 1, closingDay: null, payDay: null, payMonthOffset: 1, paySubId: '' });
+  document.getElementById('newSubName').value = '';
+  saveState();
+  renderMaster();
+  toast('中区分を追加しました');
+}
+
+function toggleCardSettingsVisibility() {
+  const majorId = document.getElementById('editSubMajorSelect').value;
+  const m = getMajorById(majorId);
+  const show = Boolean(m && m.type === 'liability' && (m.id === 'm-card' || m.name.includes('カード')));
+  document.getElementById('cardSettingsBox').classList.toggle('hidden', !show);
+}
+
+function openEditMajorModal(majorId) {
+  const m = getMajorById(majorId);
+  if (!m) return;
+  editMasterTarget = { kind: 'major', id: majorId };
+  document.getElementById('editMasterTitle').textContent = `大区分の編集（${TYPE_LABELS[m.type]}）`;
+  document.getElementById('editMasterName').value = m.name;
+  document.getElementById('editMajorExtra').classList.remove('hidden');
+  document.getElementById('editSubExtra').classList.add('hidden');
+  document.getElementById('editMajorIsCash').checked = Boolean(m.isCash);
+  document.getElementById('editMasterModal').classList.remove('hidden');
+}
+
+function openEditSubModal(subId) {
+  const s = getSubById(subId);
+  if (!s) return;
+  editMasterTarget = { kind: 'sub', id: subId };
+  document.getElementById('editMasterTitle').textContent = '中区分の編集';
+  document.getElementById('editMasterName').value = s.name;
+  document.getElementById('editMajorExtra').classList.add('hidden');
+  document.getElementById('editSubExtra').classList.remove('hidden');
+
+  const sel = document.getElementById('editSubMajorSelect');
+  sel.innerHTML = getSortedMajors().map(m =>
+    `<option value="${m.id}" ${m.id === s.majorId ? 'selected' : ''}>${TYPE_LABELS[m.type]} - ${esc(m.name)}</option>`
+  ).join('');
+  sel.value = s.majorId;
+
+  populateDaySelectOptions(document.getElementById('editCardClosingDay'), s.closingDay);
+  populateDaySelectOptions(document.getElementById('editCardPayDay'), s.payDay);
+  const offsetVal = [0, 1, 2].includes(Number(s.payMonthOffset)) ? Number(s.payMonthOffset) : 1;
+  document.getElementById('editCardPayOffset').value = String(offsetVal);
+
+  const assetSubs = state.subs.filter(x => {
+    const m = getMajorById(x.majorId);
+    return m && m.type === 'asset';
+  });
+  document.getElementById('editCardPaySubId').innerHTML =
+    '<option value="">未設定</option>' +
+    assetSubs.map(x => `<option value="${x.id}" ${x.id === s.paySubId ? 'selected' : ''}>${esc(getSubShortLabel(x.id))}</option>`).join('');
+
+  toggleCardSettingsVisibility();
+  document.getElementById('editMasterModal').classList.remove('hidden');
+}
+
+function closeEditMasterModal() {
+  document.getElementById('editMasterModal').classList.add('hidden');
+  editMasterTarget = null;
+}
+
+function saveMasterEdit() {
+  if (!editMasterTarget) return;
+  const name = document.getElementById('editMasterName').value.trim();
+  if (!name) return toast('名称を入力してください');
+
+  if (editMasterTarget.kind === 'major') {
+    const m = getMajorById(editMasterTarget.id);
+    if (!m) return;
+    m.name = name;
+    m.isCash = document.getElementById('editMajorIsCash').checked;
+    toast('大区分を更新しました');
+  } else {
+    const s = getSubById(editMasterTarget.id);
+    if (!s) return;
+    const nextMajorId = document.getElementById('editSubMajorSelect').value;
+    s.name = name;
+    if (nextMajorId && nextMajorId !== s.majorId) {
+      s.majorId = nextMajorId;
+      const maxOrder = getSortedSubs(nextMajorId).reduce((acc, x) => Math.max(acc, x.order || 0), 0);
+      s.order = maxOrder + 1;
+    }
+    const cDay = document.getElementById('editCardClosingDay').value;
+    const pDay = document.getElementById('editCardPayDay').value;
+    const rawOffset = Number(document.getElementById('editCardPayOffset').value);
+    s.closingDay = cDay ? Number(cDay) : null;
+    s.payDay = pDay ? Number(pDay) : null;
+    s.payMonthOffset = [0, 1, 2].includes(rawOffset) ? rawOffset : 1;
+    s.paySubId = document.getElementById('editCardPaySubId').value || '';
+    toast('中区分を更新しました');
+  }
+  saveState();
+  closeEditMasterModal();
+  updateNewMajorSelect();
+  renderMaster();
+  renderDash();
+  renderReports();
+  renderList();
+}
+
+function moveMajor(id, dir) {
+  const target = getMajorById(id);
+  if (!target) return;
+  const list = getSortedMajors(target.type);
+  const idx = list.findIndex(x => x.id === id);
+  const swapIdx = idx + dir;
+  if (swapIdx < 0 || swapIdx >= list.length) return;
+  list.forEach((item, i) => item.order = i + 1);
+  const tmp = list[idx].order; list[idx].order = list[swapIdx].order; list[swapIdx].order = tmp;
+  saveState();
+  renderMaster();
+}
+
+function moveSub(id, dir) {
+  const target = getSubById(id);
+  if (!target) return;
+  const list = getSortedSubs(target.majorId);
+  const idx = list.findIndex(x => x.id === id);
+  const swapIdx = idx + dir;
+  if (swapIdx < 0 || swapIdx >= list.length) return;
+  list.forEach((item, i) => item.order = i + 1);
+  const a = list[idx], b = list[swapIdx];
+  const t = a.order; a.order = b.order; b.order = t;
+  saveState();
+  renderMaster();
+}
+
+function requestDeleteSub(subId) {
+  const usedCount = state.txs.filter(tx =>
+    [...tx.debits, ...tx.credits].some(l => l.subId === subId)
+  ).length;
+  if (usedCount === 0) {
+    if (!confirm('この中区分を削除しますか？')) return;
+    state.subs = state.subs.filter(s => s.id !== subId);
+    saveState();
+    renderMaster();
+    toast('中区分を削除しました');
+    return;
+  }
+  remapSourceSubId = subId;
+  const src = getSubById(subId);
+  document.getElementById('remapInfo').textContent =
+    `「${src ? src.name : ''}」は ${usedCount}件 の仕訳で使用中です。振替先の中区分を選ぶと、全仕訳を組み換えて削除します。`;
+  const targetSel = document.getElementById('remapTargetSelect');
+  targetSel.innerHTML = getSortedMajors().map(m => {
+    const subs = getSortedSubs(m.id).filter(s => s.id !== subId);
+    if (!subs.length) return '';
+    return `<optgroup label="${TYPE_LABELS[m.type]} - ${esc(m.name)}">
+      ${subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
+    </optgroup>`;
+  }).join('');
+  document.getElementById('remapModal').classList.remove('hidden');
+}
+
+function closeRemapModal() {
+  document.getElementById('remapModal').classList.add('hidden');
+  remapSourceSubId = null;
+}
+
+function confirmRemapDelete() {
+  const targetId = document.getElementById('remapTargetSelect').value;
+  if (!remapSourceSubId || !targetId) return;
+  state.txs.forEach(tx => {
+    tx.debits.forEach(d => { if (d.subId === remapSourceSubId) d.subId = targetId; });
+    tx.credits.forEach(c => { if (c.subId === remapSourceSubId) c.subId = targetId; });
+  });
+  state.subs = state.subs.filter(s => s.id !== remapSourceSubId);
+  saveState();
+  closeRemapModal();
+  renderMaster();
+  renderDash();
+  renderReports();
+  renderList();
+  toast('組み換えて削除しました');
+}
+
+function renderMaster() {
+  updateNewMajorSelect();
+  let html = '';
+  TYPE_ORDER.forEach(type => {
+    const majors = getSortedMajors(type);
+    html += `<div class="master-group"><div class="master-group-title">${TYPE_LABELS[type]}</div>`;
+    majors.forEach(m => {
+      const subs = getSortedSubs(m.id);
+      const cashBadge = m.isCash ? '<span class="badge" style="margin-left:4px;">CF</span>' : '';
+      html += `
+        <div class="master-major">
+          <div class="master-major-head">
+            <span>${esc(m.name)}${cashBadge}</span>
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-sm" onclick="openEditMajorModal('${m.id}')">編集</button>
+              <button class="btn btn-sm" onclick="moveMajor('${m.id}', -1)">↑</button>
+              <button class="btn btn-sm" onclick="moveMajor('${m.id}', 1)">↓</button>
+            </div>
+          </div>
+          ${subs.map(s => {
+            const cardBadge = isCreditCardSub(s)
+              ? `<span class="badge" style="margin-left:6px;">締${fmtDaySetting(s.closingDay)} / ${fmtPayOffset(s.payMonthOffset)}${fmtDaySetting(s.payDay)}</span>`
+              : '';
+            return `
+              <div class="master-sub">
+                <span>${esc(s.name)}${cardBadge}</span>
+                <div style="display:flex; gap:4px;">
+                  <button class="btn btn-sm" onclick="openEditSubModal('${s.id}')">編集</button>
+                  <button class="btn btn-sm" onclick="moveSub('${s.id}', -1)">↑</button>
+                  <button class="btn btn-sm" onclick="moveSub('${s.id}', 1)">↓</button>
+                  <button class="btn btn-sm btn-danger" onclick="requestDeleteSub('${s.id}')">削除</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    });
+    html += '</div>';
+  });
+  document.getElementById('masterContainer').innerHTML = html;
+}
+
+/* --- JSON 保存 / 復元 --- */
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kakeibo-v3-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('JSONを書き出しました');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      const normalized = normalizeBackup(data);
+      if (!normalized) return toast('JSON形式が正しくありません');
+      if (!confirm('現在のv3データをバックアップで上書きしますか？')) return;
+      state = normalized;
+      saveState();
+      const months = state.txs.map(t => (t.date || '').slice(0, 7)).filter(Boolean).sort();
+      if (months.length && !months.includes(currentMonth)) {
+        currentMonth = months[months.length - 1];
+      }
+      syncMonth(currentMonth);
+      renderMaster();
+      toast(`JSONを復元しました（仕訳 ${state.txs.length}件）`);
+    } catch (err) {
+      toast('JSONの読み込みに失敗しました');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* --- 初期化 --- */
+(function init() {
+  syncMonth(currentMonth);
+  resetForm();
+  updateNewMajorSelect();
+})();
+</script>
+</body>
+</html>
